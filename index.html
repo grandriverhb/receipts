@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GRHB Receipts</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GRHB Receipts">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1F4E79">
+<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1q3GknrcQfamM1y7zmDRQT_dpWbS85RPh=s180">
+<link rel="icon" href="https://lh3.googleusercontent.com/d/1q3GknrcQfamM1y7zmDRQT_dpWbS85RPh=s64">
+<style>
+  html, body { margin:0; height:100%; background:#fff; }
+  iframe { position:fixed; top:0; left:0; width:100%; height:100%; border:0; }
+  .msg { font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; text-align:center; padding:60px 24px; color:#333; }
+</style>
+</head>
+<body>
+<script>
+  // The receipts app (Google Apps Script web app).
+  var APP = 'https://script.google.com/macros/s/AKfycbxP4NLSEMNRWzx6ZtkQmiIQeBBxkhVDIg_7tNvHZwNw1uGKnqrh30Q7s6JqjeAx8hXA/exec';
+  var t = new URLSearchParams(location.search).get('t') || '';
+  try {
+    if (t) localStorage.setItem('grhb_t', t); else t = localStorage.getItem('grhb_t') || '';
+  } catch (e) {}
+  if (!t) {
+    document.body.innerHTML = '<div class="msg"><b>GRHB Receipts</b><p>Open your personal receipts link from Hank first.</p></div>';
+  } else {
+    var f = document.createElement('iframe');
+    f.src = APP + '?t=' + encodeURIComponent(t);
+    f.allow = 'camera; clipboard-write';
+    document.body.appendChild(f);
+  }
+</script>
+</body>
+</html>

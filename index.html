@@ -1009,6 +1009,29 @@ openDb().then(dbAll).then(function (items) {
   else if (state.queue.length) { flash('You have photos waiting. Check the company and total, then tap Send.'); }
 });
 window.addEventListener('online', function () { sendAll(); });
+// Keep the lists fresh without tapping Refresh: when the app comes back on screen, and every 30 seconds while it's open.
+var lastAuto = Date.now(), autoBusy = false;
+function autoRefresh(force) {
+  if (document.hidden || autoBusy || state.sending || state.refreshing || state.review || document.getElementById('vbody')) return;
+  var ae = document.activeElement;
+  if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;   // don't redraw while someone is typing or picking
+  if (!force && Date.now() - lastAuto < 25000) return;
+  autoBusy = true; lastAuto = Date.now();
+  google.script.run
+    .withSuccessHandler(function (d) {
+      autoBusy = false;
+      var same = false;
+      try { same = JSON.stringify(d) === JSON.stringify(DATA.app); } catch (e) {}
+      if (same) return;   // nothing new: leave the screen alone
+      DATA.app = d; try { localStorage.setItem(KEY + 'app_' + DATA.token, JSON.stringify(d)); } catch (e) {}
+      retagWaiting(); render();
+    })
+    .withFailureHandler(function () { autoBusy = false; })
+    .getAppData(DATA.token);
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) autoRefresh(Date.now() - lastAuto > 5000); });
+window.addEventListener('focus', function () { autoRefresh(Date.now() - lastAuto > 5000); });
+setInterval(function () { autoRefresh(false); }, 30000);
 render();
 APP_RENDER = render;
 }

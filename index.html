@@ -1,38 +1,1018 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GRHB Receipts</title>
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GRHB Receipts">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#1F4E79">
-<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/15R8zSG_u18Orjt1oo20OF29OjzGWKQaM=s180">
-<link rel="icon" href="https://lh3.googleusercontent.com/d/15R8zSG_u18Orjt1oo20OF29OjzGWKQaM=s64">
+<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1q3GknrcQfamM1y7zmDRQT_dpWbS85RPh=s180">
+<link rel="icon" href="https://lh3.googleusercontent.com/d/1q3GknrcQfamM1y7zmDRQT_dpWbS85RPh=s64">
+<title>GRHB Receipts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  html, body { margin:0; height:100%; background:#fff; }
-  iframe { position:fixed; top:0; left:0; width:100%; height:100%; border:0; }
-  .msg { font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; text-align:center; padding:60px 24px; color:#333; }
+  :root { --blue:#1F4E79; --light:#EEF3F9; --line:#d5dde6; --ok:#2e7d32; --warn:#b26a00; --err:#c62828; --muted:#6b7280; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; color:#1b1b1b; background:#fff; }
+  header { background:var(--blue); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; }
+  header img { width:48px; height:48px; border-radius:11px; background:#fff; flex:none; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; font-size:14px; opacity:.85; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:5; }
+  .tabs button { flex:1; border:none; background:none; padding:13px 6px; font-size:16px; color:var(--muted); border-bottom:3px solid transparent; }
+  .tabs button.on { color:var(--blue); font-weight:700; border-bottom-color:var(--blue); }
+  main { padding:12px 16px 130px; max-width:560px; margin:0 auto; }
+  h2 { font-size:15px; margin:18px 0 8px; color:#333; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:10px; padding:12px 8px; font-size:15px; text-align:center; cursor:pointer; min-height:48px; }
+  .chip.on { border-color:var(--blue); background:var(--light); color:var(--blue); font-weight:600; }
+  .row { display:flex; gap:10px; }
+  .big { flex:1; border:none; border-radius:12px; padding:16px 10px; font-size:17px; font-weight:600; color:#fff; background:var(--blue); cursor:pointer; }
+  .big.alt { background:#fff; color:var(--blue); border:1.5px solid var(--blue); }
+  .small { border:1.5px solid var(--blue); background:#fff; color:var(--blue); border-radius:9px; padding:8px 12px; font-size:14px; font-weight:600; }
+  .small.solid { background:var(--blue); color:#fff; }
+  input[type=text], select { width:100%; font-size:16px; padding:12px; border:1.5px solid var(--line); border-radius:10px; background:#fff; color:#1b1b1b; }
+  .trip { margin-top:4px; border:1.5px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; }
+  .trip.on { border-color:#c9a227; background:#fff8e1; }
+  .trip .line { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .trip b { font-size:15px; }
+  .list { margin-top:10px; }
+  .item { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #eee; font-size:14px; }
+  .item img, .item .pdf { width:52px; height:52px; object-fit:cover; border-radius:8px; background:#eee; flex:none; display:flex; align-items:center; justify-content:center; font-size:12px; color:#555; }
+  .item .meta { flex:1; min-width:0; }
+  .item .meta b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .amt { display:flex; align-items:center; gap:2px; margin-top:4px; }
+  .amt span { color:#555; font-size:16px; }
+  .amt input { width:110px; font-size:16px; padding:6px 8px; border:1.5px solid var(--line); border-radius:8px; }
+  .amt small { color:var(--muted); margin-left:6px; }
+  .st { font-size:13px; font-weight:600; }
+  .st.waiting { color:var(--warn); } .st.sending { color:var(--blue); } .st.sent { color:var(--ok); } .st.error { color:var(--err); }
+  .x { border:none; background:none; font-size:22px; color:#999; padding:4px 8px; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #ddd; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  footer .big { width:100%; max-width:560px; display:block; margin:0 auto; }
+  footer .big:disabled { background:#9fb3c8; }
+  .msg { font-size:14px; text-align:center; margin:6px 0 0; color:#555; min-height:18px; }
+  .center { text-align:center; padding:40px 20px; color:#555; }
+  .hint { font-size:13px; color:#666; margin-top:6px; }
+  input[type=file] { display:none; }
+  .sum { display:flex; justify-content:space-between; align-items:baseline; margin:14px 0 4px; padding:12px; background:var(--light); border-radius:10px; }
+  .sum b { font-size:20px; color:var(--blue); }
+  .hrow { display:flex; gap:10px; align-items:center; padding:11px 2px; border-bottom:1px solid #eee; cursor:pointer; }
+  .hrow .d { width:46px; flex:none; font-size:13px; color:var(--muted); text-align:center; line-height:1.2; }
+  .hrow .d b { display:block; font-size:17px; color:#1b1b1b; }
+  .hrow .m { flex:1; min-width:0; font-size:14px; }
+  .hrow .m b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:15px; }
+  .hrow .m span { color:var(--muted); font-size:13px; }
+  .hrow .a { font-weight:700; font-size:15px; white-space:nowrap; }
+  .hrow .a.none { color:#aaa; font-weight:400; }
+  .cohead { display:flex; justify-content:space-between; align-items:baseline; margin:18px 0 2px; padding:8px 10px; border-left:4px solid var(--blue); background:#f7f9fc; border-radius:6px; }
+  .cohead span { font-weight:700; font-size:15px; }
+  .cohead small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .cohead b { color:var(--blue); font-size:16px; }
+  .filters { display:grid; grid-template-columns:1fr; gap:8px; margin-top:6px; }
+  .ch { padding:11px 2px; border-bottom:1px solid #eee; }
+  .ch .top { display:flex; gap:10px; align-items:center; }
+  .ch .acts { display:flex; gap:8px; margin:8px 0 0 56px; flex-wrap:wrap; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; margin-top:3px; }
+  .badge.ok { background:#e6f4ea; color:var(--ok); } .badge.miss { background:#fdecea; color:var(--err); } .badge.no { background:#f1f1f1; color:#555; }
+  .upl { border:1.5px dashed var(--line); border-radius:12px; padding:12px; margin-top:6px; }
+  .who { font-size:13px; color:#444; margin:8px 0 0; line-height:1.6; }
+  .linkbar { margin-top:6px; border:1.5px solid var(--blue); background:var(--light); border-radius:12px; padding:10px 12px; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .viewer { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:20; display:flex; flex-direction:column; }
+  .viewer .top { display:flex; justify-content:space-between; align-items:center; color:#fff; padding:12px 16px; font-size:15px; }
+  .viewer .top button { background:#fff; color:#111; border:none; border-radius:8px; padding:8px 14px; font-size:15px; font-weight:600; }
+  .viewer .body { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:8px; color:#fff; }
+  .viewer img { max-width:100%; height:auto; background:#fff; }
 </style>
 </head>
 <body>
+<div id="app"></div>
+<div id="viewer"></div>
 <script>
-  // The receipts app (Google Apps Script web app).
-  var APP = 'https://script.google.com/macros/s/AKfycbxP4NLSEMNRWzx6ZtkQmiIQeBBxkhVDIg_7tNvHZwNw1uGKnqrh30Q7s6JqjeAx8hXA/exec';
-  var t = new URLSearchParams(location.search).get('t') || '';
-  try {
-    if (t) localStorage.setItem('grhb_t', t); else t = localStorage.getItem('grhb_t') || '';
-  } catch (e) {}
-  if (!t) {
-    document.body.innerHTML = '<div class="msg"><b>GRHB Receipts</b><p>Open your personal receipts link from Hank first.</p></div>';
-  } else {
-    var f = document.createElement('iframe');
-    f.src = APP + '?t=' + encodeURIComponent(t);
-    f.allow = 'camera; clipboard-write';
-    document.body.appendChild(f);
+// ---- GRHB Receipts, GitHub Pages version ----
+// The screen loads from GitHub (fast). Only data goes to Google.
+var APP_URL = 'https://script.google.com/macros/s/AKfycbxP4NLSEMNRWzx6ZtkQmiIQeBBxkhVDIg_7tNvHZwNw1uGKnqrh30Q7s6JqjeAx8hXA/exec';
+var TOKEN = new URLSearchParams(location.search).get('t') || '';
+try { if (TOKEN) localStorage.setItem('grhb_t', TOKEN); else TOKEN = localStorage.getItem('grhb_t') || ''; } catch (e) {}
+function apiCall(fn, args) {
+  return fetch(APP_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow' })
+    .then(function (r) { if (!r.ok) throw new Error('No connection. Try again.'); return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Something went wrong.'); return j.result; });
+}
+var API_FNS = ['getAppData', 'readTotal', 'uploadReceipt', 'startTrip', 'endTrip', 'getReceiptImage', 'markCharge',
+  'uploadStatement', 'previewStatement', 'saveStatementCharges', 'deleteReceipt', 'updateReceiptAmount',
+  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf'];
+// Same calls as inside Google: google.script.run.withSuccessHandler(..).withFailureHandler(..).fn(args)
+window.google = { script: { get run() {
+  var ok = function () {}, bad = function () {}, o = {
+    withSuccessHandler: function (f) { ok = f; return o; },
+    withFailureHandler: function (f) { bad = f; return o; },
+    withUserObject: function () { return o; } };
+  API_FNS.forEach(function (fn) {
+    o[fn] = function () {
+      var a = Array.prototype.slice.call(arguments);
+      apiCall(fn, a).then(function (r) { ok(r); }, function (e) {
+        bad(e && e.message === 'Failed to fetch' ? new Error('No connection. Try again.') : e);
+      });
+    };
+  });
+  return o;
+} } };
+var BOOT_KEY = 'grhb_receipts_boot_' + TOKEN;
+var DATA = null;
+try { DATA = JSON.parse(localStorage.getItem(BOOT_KEY) || 'null'); } catch (e) {}
+var APP_RENDER = null;
+function bootMsg(t) { document.getElementById('app').innerHTML = '<div style="text-align:center;padding:80px 24px;color:#1F4E79;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif"><b style="font-size:20px">GRHB Receipts</b><p style="color:#555">' + t + '</p></div>'; }
+function startApp() {
+  if (!TOKEN) { bootMsg('Open your personal receipts link from Hank first.'); return; }
+  var started = false;
+  if (DATA && DATA.user) { started = true; appMain(); }
+  else bootMsg('Loading…');
+  var tryBoot = function (n) {
+    apiCall('boot', [TOKEN]).then(function (d) {
+      try { localStorage.setItem(BOOT_KEY, JSON.stringify(d)); } catch (e) {}
+      if (!d.user) { bootMsg('This link is not active. Ask Hank for a new one.'); return; }
+      if (!started) { DATA = d; started = true; appMain(); return; }
+      // Already showing: take the fresh settings (companies, email, permissions), keep the data.
+      var app0 = DATA.app; Object.keys(d).forEach(function (k) { if (k !== 'app') DATA[k] = d[k]; }); DATA.app = app0;
+      if (APP_RENDER) APP_RENDER();
+    }, function () {
+      if (!started) { if (n < 2) setTimeout(function () { tryBoot(n + 1); }, 1500); else bootMsg('Could not connect. Check your signal and open the app again.'); }
+    });
+  };
+  tryBoot(0);
+}
+function appMain() {
+var app = document.getElementById('app');
+var KEY = 'grhb_receipts_';
+var state = { view: 'send', company: null, category: '', note: '', queue: [], sending: false, reading: false,
+  tripForm: false, tripBusy: false, histFilter: 'month', histMember: '', histLoading: false,
+  chFilter: 'missing', chMember: '', chCard: '', uploading: false, linkCharge: null };
+
+function lsGet(k, d) { try { var v = localStorage.getItem(KEY + k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(KEY + k, v); } catch (e) {} }
+
+// ---- IndexedDB queue so photos survive closing the app or losing signal ----
+var db = null;
+function openDb() {
+  return new Promise(function (res) {
+    try {
+      var r = indexedDB.open('grhb_receipts', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('q', { keyPath: 'clientId' }); };
+      r.onsuccess = function () { db = r.result; res(); };
+      r.onerror = function () { res(); };
+    } catch (e) { res(); }
+  });
+}
+function dbPut(item) { if (!db) return; try { db.transaction('q', 'readwrite').objectStore('q').put(item); } catch (e) {} }
+function dbDel(id) { if (!db) return; try { db.transaction('q', 'readwrite').objectStore('q').delete(id); } catch (e) {} }
+function dbAll() {
+  return new Promise(function (res) {
+    if (!db) return res([]);
+    try {
+      var out = [], c = db.transaction('q').objectStore('q').openCursor();
+      c.onsuccess = function (e) { var cur = e.target.result; if (cur) { out.push(cur.value); cur.continue(); } else res(out); };
+      c.onerror = function () { res([]); };
+    } catch (e) { res([]); }
+  });
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function coName(code) { var c = DATA.companies.filter(function (x) { return x.code === code; })[0]; return c ? c.name : ''; }
+function logoImg() { return DATA.logo ? '<img src="' + DATA.logo + '" alt="">' : ''; }
+function money(n) { return '$' + Number(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function cleanAmt(v) { var n = parseFloat(String(v || '').replace(/[$,\s]/g, '')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; }
+var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function openTrip() { return DATA.app && DATA.app.openTrip; }
+
+// Shrink photos so they upload fast on a weak signal.
+function prepareFile(file) {
+  return new Promise(function (res, rej) {
+    var reader = new FileReader();
+    reader.onerror = rej;
+    if (file.type === 'application/pdf') {
+      reader.onload = function () { res({ mimeType: 'application/pdf', data: reader.result.split(',')[1], thumb: '' }); };
+      return reader.readAsDataURL(file);
+    }
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1800, w = img.width, h = img.height, s = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        var full = cv.toDataURL('image/jpeg', 0.8);
+        var tc = document.createElement('canvas'), ts = 104 / Math.max(w, h);
+        tc.width = Math.round(w * ts); tc.height = Math.round(h * ts);
+        tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+        res({ mimeType: 'image/jpeg', data: full.split(',')[1], thumb: tc.toDataURL('image/jpeg', 0.6) });
+      };
+      img.onerror = function () { res({ mimeType: file.type || 'image/jpeg', data: reader.result.split(',')[1], thumb: '' }); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function addFiles(files) {
+  var list = Array.prototype.slice.call(files || []);
+  list.reduce(function (p, f) {
+    return p.then(function () {
+      return prepareFile(f).then(function (r) {
+        var t = openTrip();
+        var lc = state.linkCharge;
+        var item = { clientId: uid(), company: state.company, category: state.category, note: state.note,
+          tripId: t ? t.id : '', amount: lc ? Number(lc.amount).toFixed(2) : '', ocr: lc ? 'done' : 'pending',
+          chargeId: lc ? lc.id : '', linked: lc ? lc.desc : '',
+          mimeType: r.mimeType, data: r.data, thumb: r.thumb, name: f.name || 'photo', status: 'waiting', error: '' };
+        state.queue.push(item); dbPut(item);
+        if (lc) state.linkCharge = null;
+        render();
+        readTotals();
+      });
+    });
+  }, Promise.resolve()).then(function () { render(); });
+}
+
+// Reads the total off each new photo, one at a time.
+function readTotals() {
+  if (state.reading) return;
+  var next = state.queue.filter(function (i) { return i.ocr === 'pending' && i.status !== 'sent'; })[0];
+  if (!next) return;
+  state.reading = true;
+  var done = function () { state.reading = false; dbPut(next); render(); readTotals(); };
+  var timer = setTimeout(function () { if (next.ocr === 'pending') { next.ocr = 'fail'; done(); } }, 45000);
+  google.script.run
+    .withSuccessHandler(function (r) {
+      clearTimeout(timer);
+      if (next.ocr !== 'pending') return;
+      next.ocr = (r && r.amount !== '') ? 'done' : 'fail';
+      if (r && r.amount !== '' && (next.amount === '' || next.amount == null)) {
+        var el = document.getElementById('amt_' + next.clientId);
+        if (!(el && document.activeElement === el && el.value)) next.amount = Number(r.amount).toFixed(2);
+      }
+      done();
+    })
+    .withFailureHandler(function () { clearTimeout(timer); if (next.ocr === 'pending') { next.ocr = 'fail'; done(); } })
+    .readTotal(DATA.token, { mimeType: next.mimeType, data: next.data });
+}
+
+// Photos that haven't been sent yet follow whatever company / category / note / trip is picked.
+function retagWaiting() {
+  var t = openTrip();
+  state.queue.forEach(function (i) {
+    if (i.status === 'waiting' && !i.submitted) {
+      i.company = state.company; i.category = state.category; i.note = state.note; i.tripId = t ? t.id : ''; dbPut(i);
+    }
+  });
+}
+
+function submitAll() {
+  if (!state.company) { flash('Pick a company first.'); return; }
+  state.queue.forEach(function (i) {
+    if (i.status === 'waiting' && !i.submitted) { i.company = state.company; i.submitted = true; dbPut(i); }
+  });
+  sendAll();
+}
+
+function sendAll() {
+  if (state.sending) return;
+  var next = state.queue.filter(function (i) { return i.submitted && (i.status === 'waiting' || i.status === 'error'); })[0];
+  if (!next) { state.sending = false; render(); return; }
+  state.sending = true; next.status = 'sending'; next.error = ''; render();
+  google.script.run
+    .withSuccessHandler(function () {
+      next.status = 'sent'; next.data = ''; dbDel(next.clientId); state.sending = false; render();
+      setTimeout(sendAll, 200);
+      if (!state.queue.some(function (i) { return i.submitted && i.status !== 'sent'; })) refreshData();
+    })
+    .withFailureHandler(function (err) {
+      next.status = 'error'; next.error = (err && err.message) || 'No connection'; dbPut(next);
+      state.sending = false; render();
+      flash('Could not send. It is saved on this phone and will try again.');
+    })
+    .uploadReceipt(DATA.token, { clientId: next.clientId, company: next.company, category: next.category,
+      note: next.note, amount: cleanAmt(next.amount), tripId: next.tripId || '', chargeId: next.chargeId || '',
+      fileName: next.name, mimeType: next.mimeType, data: next.data });
+}
+
+function removeItem(id) {
+  state.queue = state.queue.filter(function (i) { return i.clientId !== id; });
+  dbDel(id); render();
+}
+
+function refreshNow() {
+  if (state.refreshing) return;
+  state.refreshing = true; if (state.view === 'history') state.histLoading = true; render();
+  refreshData(function (ok) {
+    state.refreshing = false; render();
+    var n = new Date(), hh = n.getHours() % 12 || 12, mm = ('0' + n.getMinutes()).slice(-2);
+    flash(ok ? 'Up to date \u2713 (' + hh + ':' + mm + (n.getHours() < 12 ? ' AM' : ' PM') + ')' : 'Could not refresh. Check your connection and try again.');
+  });
+}
+function refreshData(cb) {
+  google.script.run
+    .withSuccessHandler(function (d) { DATA.app = d; try { localStorage.setItem(KEY + 'app_' + DATA.token, JSON.stringify(d)); } catch (e) {} state.histLoading = false; retagWaiting(); render(); if (cb) cb(true); })
+    .withFailureHandler(function () { state.histLoading = false; render(); if (cb) cb(false); })
+    .getAppData(DATA.token);
+}
+
+// ---- trips ----
+function startTrip() {
+  var inp = document.getElementById('tripName');
+  var name = inp ? inp.value.trim() : '';
+  if (!name) { flash('Type a name for the trip.'); return; }
+  state.tripBusy = true; render();
+  google.script.run
+    .withSuccessHandler(function (d) { DATA.app = d; state.tripBusy = false; state.tripForm = false; retagWaiting(); render(); flash('Trip started. Receipts you send now go with this trip.'); })
+    .withFailureHandler(function (e) { state.tripBusy = false; render(); flash((e && e.message) || 'Could not start the trip.'); })
+    .startTrip(DATA.token, name);
+}
+function endTrip() {
+  var t = openTrip(); if (!t) return;
+  if (state.queue.some(function (i) { return i.status !== 'sent' && i.tripId === t.id; })) {
+    flash('Send the waiting receipts first, then end the trip.'); return;
   }
+  if (!window.confirm('End the trip "' + t.name + '"? A summary with the total will be emailed.')) return;
+  state.tripBusy = true; render();
+  google.script.run
+    .withSuccessHandler(function (d) { DATA.app = d; state.tripBusy = false; retagWaiting(); render(); flash('Trip ended. The summary has been emailed.'); })
+    .withFailureHandler(function (e) { state.tripBusy = false; render(); flash((e && e.message) || 'Could not end the trip.'); })
+    .endTrip(DATA.token, t.id);
+}
+
+// ---- your email ----
+function emailBox() {
+  var cur = (DATA.user && DATA.user.email) || '';
+  return '<div class="trip" style="border-color:#E0A43A;background:#FFF8E6">' +
+    '<div style="margin-bottom:8px"><b>' + (cur ? 'Change your email' : 'Add your email') + '</b><br><span style="color:#555">Online receipts (Amazon and others) that you forward from this address will show up under your name.</span></div>' +
+    '<input type="email" id="myEmail" inputmode="email" autocomplete="email" placeholder="you@example.com" value="' + esc(cur) + '" style="width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:10px">' +
+    '<div class="row" style="margin-top:8px"><button class="small solid" id="emailSave"' + (state.emailBusy ? ' disabled' : '') + '>' + (state.emailBusy ? 'Saving…' : 'Save') + '</button>' +
+    '<button class="small" id="emailLater">' + (cur ? 'Cancel' : 'Not now') + '</button></div></div>';
+}
+function bindEmailBox() {
+  var b = document.getElementById('emailSave'); if (!b) return;
+  b.onclick = function () {
+    var v = (document.getElementById('myEmail').value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { flash('That doesn’t look like an email address.'); return; }
+    state.emailBusy = true; render();
+    google.script.run
+      .withSuccessHandler(function (r) { state.emailBusy = false; state.emailForm = null; DATA.user.email = r.email; render(); flash('Saved. Forward receipts from ' + r.email + '.'); })
+      .withFailureHandler(function (e) { state.emailBusy = false; render(); flash((e && e.message) || 'Could not save.'); })
+      .setMyEmail(DATA.token, v);
+  };
+  document.getElementById('emailLater').onclick = function () {
+    if (!DATA.user.email) lsSet('emailLater', new Date().toDateString());
+    state.emailForm = null; render();
+  };
+}
+
+// ---- print / PDF ----
+function historyTitle() {
+  var f = state.histFilter, now = new Date(), t;
+  if (f === 'month') t = MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+  else if (f === 'lastmonth') { var lm = new Date(now.getFullYear(), now.getMonth() - 1, 1); t = MONTHS[lm.getMonth()] + ' ' + lm.getFullYear(); }
+  else if (f === 'year') t = String(now.getFullYear());
+  else if (f === 'range') t = (fmtYmd(state.histFrom) || 'Start') + ' – ' + (fmtYmd(state.histTo) || 'today');
+  else if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; t = 'Trip: ' + (tr ? tr.name : ''); }
+  else t = 'All';
+  var who = state.histMember || (DATA.user.admin ? 'Everyone' : DATA.user.name);
+  return 'Receipts - ' + who + ' - ' + t;
+}
+function printHistory() {
+  var rows = filteredHistory().filter(function (r) { return r.fileId; });
+  if (!rows.length) { flash('No receipts to print. Change the dates first.'); return; }
+  if (!DATA.user.email) { flash('Add your email first (bottom of this page), so the PDF can be sent to you.'); return; }
+  if (!window.confirm('Email a PDF of these ' + rows.length + ' receipt' + (rows.length === 1 ? '' : 's') + ' to ' + DATA.user.email + '?\n\nYou get one PDF per company, with the receipts grouped by card.')) return;
+  state.printBusy = true; render();
+  google.script.run
+    .withSuccessHandler(function (r) { state.printBusy = false; render(); window.alert('Sent to ' + r.email + ': ' + r.files + ' PDF' + (r.files === 1 ? '' : 's') + ' (one per company)' + (r.parts > 1 ? ' in ' + r.parts + ' emails' : '') + '. Check your email in a minute, then open a PDF and tap Share → Print.'); })
+    .withFailureHandler(function (e) { state.printBusy = false; render(); window.alert((e && e.message) || 'Could not make the PDF.'); })
+    .emailReceiptsPdf(DATA.token, { fileIds: rows.map(function (r) { return r.fileId; }), group: !!state.histGroup, title: historyTitle() });
+}
+
+// ---- history ----
+function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function parseYmd(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+// From = start of that day, To = end of that day (both included).
+function histRange() {
+  var f = parseYmd(state.histFrom), t = parseYmd(state.histTo);
+  return { from: f ? f.getTime() : 0, to: t ? t.getTime() + 86400000 : 0 };
+}
+function fmtYmd(s) { var d = parseYmd(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : ''; }
+function filteredHistory() {
+  var h = (DATA.app && DATA.app.history) || [];
+  var now = new Date(), y = now.getFullYear(), mo = now.getMonth();
+  var f = state.histFilter;
+  return h.filter(function (r) {
+    if (state.histMember && r.name !== state.histMember) return false;
+    var d = new Date(r.t);
+    if (f === 'month') return d.getFullYear() === y && d.getMonth() === mo;
+    if (f === 'lastmonth') { var ly = mo === 0 ? y - 1 : y, lm = mo === 0 ? 11 : mo - 1; return d.getFullYear() === ly && d.getMonth() === lm; }
+    if (f === 'year') return d.getFullYear() === y;
+    if (f === 'range') { var rg = histRange(); return (!rg.from || r.t >= rg.from) && (!rg.to || r.t < rg.to); }
+    if (f.indexOf('trip:') === 0) return r.tripId === f.slice(5);
+    return true;
+  });
+}
+
+function openViewer(fileId, title, canDelete, amount) {
+  var v = document.getElementById('viewer');
+  v.innerHTML = '<div class="viewer"><div class="top"><span>' + esc(title) + '</span><span style="white-space:nowrap">' +
+    (canDelete ? '<button id="vamt" style="margin-right:8px">Edit $</button><button id="vdel" style="background:#c62828;color:#fff;margin-right:8px">Delete</button>' : '') +
+    '<button id="vclose">Close</button></span></div>' +
+    '<div class="body" id="vbody">Loading…</div></div>';
+  document.getElementById('vclose').onclick = function () { v.innerHTML = ''; };
+  var ea = document.getElementById('vamt');
+  if (ea) ea.onclick = function () {
+    var cur = (amount === '' || amount == null) ? '' : Number(amount).toFixed(2);
+    var val = prompt('Correct total for this receipt:', cur);
+    if (val === null) return;
+    val = String(val).replace(/[$,\s]/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(val) || Number(val) <= 0) { alert('Enter an amount like 42.50'); return; }
+    ea.disabled = true; ea.textContent = 'Saving…';
+    google.script.run
+      .withSuccessHandler(function (d) { DATA.app = d; v.innerHTML = ''; render(); var mm = document.getElementById('msg'); if (mm) mm.textContent = 'Amount changed to ' + money(Number(val)) + '.'; })
+      .withFailureHandler(function (e) { ea.disabled = false; ea.textContent = 'Edit $'; alert((e && e.message) || 'Could not save it.'); })
+      .updateReceiptAmount(DATA.token, fileId, Number(val));
+  };
+  var del = document.getElementById('vdel');
+  if (del) del.onclick = function () {
+    if (!confirm('Delete this receipt?\n\n' + title + '\n\nIt comes off your Receipts list and trip totals. This can\'t be undone in the app.')) return;
+    del.disabled = true; del.textContent = 'Deleting…';
+    google.script.run
+      .withSuccessHandler(function (d) { DATA.app = d; v.innerHTML = ''; render(); var mm = document.getElementById('msg'); if (mm) mm.textContent = 'Receipt deleted.'; })
+      .withFailureHandler(function (e) { del.disabled = false; del.textContent = 'Delete'; alert((e && e.message) || 'Could not delete it.'); })
+      .deleteReceipt(DATA.token, fileId);
+  };
+  google.script.run
+    .withSuccessHandler(function (r) {
+      var b = document.getElementById('vbody'); if (!b) return;
+      var thumb = function () {
+        if (r && r.data) b.innerHTML = '<img src="data:' + r.mime + ';base64,' + r.data + '">' + (r.isPdf ? '<p style="text-align:center">PDF (first page)</p>' : '');
+        else b.innerHTML = '<p>No picture available for this one.</p>';
+      };
+      if (r && r.pdf) showPdfPages(b, r.pdf, thumb); else thumb();
+    })
+    .withFailureHandler(function (e) { var b = document.getElementById('vbody'); if (b) b.textContent = (e && e.message) || 'Could not load it.'; })
+    .getReceiptImage(DATA.token, fileId);
+}
+
+// Show every page of a PDF receipt (pdf.js, loaded only the first time it's needed).
+var PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+var pdfjsReady = null;
+function loadPdfJs() {
+  if (pdfjsReady) return pdfjsReady;
+  pdfjsReady = new Promise(function (ok, bad) {
+    var s = document.createElement('script');
+    s.src = PDFJS_URL + 'pdf.min.js';
+    s.onload = function () {
+      fetch(PDFJS_URL + 'pdf.worker.min.js').then(function (x) { return x.text(); }).then(function (code) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        ok(window.pdfjsLib);
+      }).catch(function () { ok(window.pdfjsLib); });
+    };
+    s.onerror = function () { pdfjsReady = null; bad(new Error('pdf.js')); };
+    document.head.appendChild(s);
+  });
+  return pdfjsReady;
+}
+function showPdfPages(box, b64, fallback) {
+  var raw = atob(b64), bytes = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  loadPdfJs().then(function (lib) { return lib.getDocument({ data: bytes }).promise; }).then(function (doc) {
+    if (!document.body.contains(box)) return;
+    box.innerHTML = ''; box.style.flexDirection = 'column'; box.style.alignItems = 'stretch';
+    var width = Math.min(box.clientWidth || window.innerWidth, 900);
+    var chain = Promise.resolve();
+    for (var n = 1; n <= doc.numPages; n++) (function (n) {
+      chain = chain.then(function () { return doc.getPage(n); }).then(function (pg) {
+        var v1 = pg.getViewport({ scale: 1 }), ratio = window.devicePixelRatio || 2;
+        var vp = pg.getViewport({ scale: (width / v1.width) * ratio });
+        var c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        c.style.width = '100%'; c.style.display = 'block'; c.style.background = '#fff'; c.style.marginBottom = '8px';
+        box.appendChild(c);
+        return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      });
+    })(n);
+    return chain.then(function () {
+      if (doc.numPages > 1) { var p = document.createElement('p'); p.style.textAlign = 'center'; p.textContent = doc.numPages + ' pages'; box.appendChild(p); }
+    });
+  }).catch(function () { fallback(); });
+}
+
+// ---- card charges ----
+function ownedBy(x, name) { return String(x.member || '').split(' & ').indexOf(name) >= 0; }
+function chargeList() {
+  var c = (DATA.app && DATA.app.charges) || [];
+  return c.filter(function (x) {
+    if (state.chMember === '(unassigned)') { if (x.member) return false; }
+    else if (state.chMember && !ownedBy(x, state.chMember)) return false;
+    if (state.chFilter === 'missing') return x.status === 'Open';
+    if (state.chFilter === 'matched') return x.status === 'Matched';
+    if (state.chFilter === 'noreceipt') return x.status === 'No receipt';
+    return true;
+  });
+}
+
+function uploadStatements(files) {
+  var all = Array.prototype.slice.call(files || []);
+  var photos = all.filter(function (f) { return /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|heif)$/i.test(f.name || ''); });
+  var list = all.filter(function (f) { return photos.indexOf(f) < 0; });
+  if (photos.length) statementPhotos(photos);
+  if (!list.length) return;
+  state.uploading = true; render();
+  var msgs = [];
+  list.reduce(function (p, f) {
+    return p.then(function () {
+      return new Promise(function (res) {
+        var rd = new FileReader();
+        rd.onload = function () {
+          google.script.run
+            .withSuccessHandler(function (r) {
+              DATA.app = r.app;
+              msgs.push(f.name + ': ' + r.added + ' new charge' + (r.added === 1 ? '' : 's') +
+                (r.skipped ? ', ' + r.skipped + ' already loaded' : '') + (r.notMine ? ', ' + r.notMine + ' on other people’s cards skipped' : ''));
+              res();
+            })
+            .withFailureHandler(function (e) { msgs.push(f.name + ': ' + ((e && e.message) || 'could not read it')); res(); })
+            .uploadStatement(DATA.token, { name: f.name, mimeType: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'text/csv'),
+              data: rd.result.split(',')[1], last4: state.chCard });
+        };
+        rd.onerror = function () { msgs.push(f.name + ': could not open the file'); res(); };
+        rd.readAsDataURL(f);
+      });
+    });
+  }, Promise.resolve()).then(function () {
+    state.uploading = false; state.chFilter = 'missing'; render();
+    window.alert(msgs.join('\n'));
+  });
+}
+
+// ---- statement photos ----
+function shrinkImage(file, max) {
+  return new Promise(function (res) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, max / Math.max(img.width, img.height));
+        var cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        res({ mimeType: 'image/jpeg', data: cv.toDataURL('image/jpeg', 0.88).split(',')[1] });
+      };
+      img.onerror = function () { res({ mimeType: file.type || 'image/jpeg', data: rd.result.split(',')[1] }); };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+
+function statementPhotos(files) {
+  var list = Array.prototype.slice.call(files || []);
+  if (!list.length) return;
+  state.uploading = true; render();
+  var bad = 0;
+  list.reduce(function (p, f) {
+    return p.then(function () {
+      return shrinkImage(f, 2400).then(function (img) {
+        return new Promise(function (res) {
+          google.script.run
+            .withSuccessHandler(function (r) {
+              var rv = state.review || (state.review = { items: [], unsure: false, pages: 0 });
+              rv.pages++; rv.unsure = rv.unsure || r.unsure;
+              if (!r.charges.length) bad++;
+              r.charges.forEach(function (c) { c.on = true; rv.items.push(c); });
+              res();
+            })
+            .withFailureHandler(function () { bad++; res(); })
+            .previewStatement(DATA.token, { name: f.name || 'statement.jpg', mimeType: img.mimeType, data: img.data });
+        });
+      });
+    });
+  }, Promise.resolve()).then(function () {
+    state.uploading = false;
+    if (state.review && !state.review.items.length) state.review = null;
+    render();
+    if (bad) window.alert(bad === list.length && !state.review
+      ? 'Could not read any charges from that photo. Try again straight on, in good light, with the whole page in the picture. Or download the CSV file from the bank.'
+      : 'No charges were found on ' + bad + ' of the photos. Check the list, and take that page again if charges are missing.');
+  });
+}
+
+function reviewView() {
+  var rv = state.review, on = rv.items.filter(function (c) { return c.on; });
+  var tot = on.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
+  var h = '<div class="upl" style="border:2px solid var(--blue);border-style:solid;margin-bottom:12px"><b>Check the charges from your photo' + (rv.pages > 1 ? 's' : '') + '</b>' +
+    '<div class="hint" style="margin:2px 0 8px">Compare each line with your statement. Fix any amount that’s wrong, and untick anything that isn’t a charge.</div>' +
+    (rv.unsure ? '<div class="hint" style="color:#b26a00;margin:0 0 8px"><b>Check the amounts carefully</b>: some may have lined up with the wrong charge.</div>' : '');
+  rv.items.forEach(function (c, i) {
+    var p = String(c.d).split('-'), dd = new Date(+p[0], +p[1] - 1, +p[2]);
+    h += '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eee;' + (c.on ? '' : 'opacity:.45') + '">' +
+      '<input type="checkbox" data-rvon="' + i + '"' + (c.on ? ' checked' : '') + ' style="width:22px;height:22px;flex:none">' +
+      '<div style="width:40px;flex:none;font-size:12px;color:#6b7280;text-align:center;line-height:1.2"><b style="display:block;font-size:16px;color:#1b1b1b">' + dd.getDate() + '</b>' + MONTHS[dd.getMonth()] + '</div>' +
+      '<div style="flex:1;min-width:0;font-size:14px"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.desc) + '</b>' +
+      '<span style="color:#6b7280;font-size:12px">' + (c.last4 ? 'Card ••' + esc(c.last4) : 'Card: as picked above') + '</span></div>' +
+      '<input type="text" inputmode="decimal" data-rvamt="' + i + '" value="' + Number(c.amount).toFixed(2) + '" style="width:92px;flex:none;padding:8px;text-align:right">' +
+      '</div>';
+  });
+  h += '<div class="sum" style="margin-top:6px"><span>' + on.length + ' charge' + (on.length === 1 ? '' : 's') + '</span><b>' + money(tot) + '</b></div>' +
+    '<div class="row"><button class="big" id="rvSave"' + (on.length && !state.rvBusy ? '' : ' disabled') + '>' + (state.rvBusy ? 'Saving…' : 'Save ' + on.length + ' charge' + (on.length === 1 ? '' : 's')) + '</button></div>' +
+    '<div class="row" style="margin-top:8px"><button class="small" id="rvMore">+ Add another page</button><button class="small" id="rvCancel">Cancel</button></div></div>';
+  return h;
+}
+
+function saveReview() {
+  var rv = state.review; if (!rv) return;
+  var items = rv.items.filter(function (c) { return c.on; }).map(function (c) { return { d: c.d, desc: c.desc, amount: cleanAmt(c.amount), last4: c.last4 }; });
+  if (items.some(function (c) { return !(Number(c.amount) > 0); })) { window.alert('One of the amounts isn’t a number. Fix it or untick that line.'); return; }
+  state.rvBusy = true; render();
+  google.script.run
+    .withSuccessHandler(function (r) {
+      state.rvBusy = false; state.review = null; DATA.app = r.app; state.chFilter = 'missing'; render();
+      window.alert(r.added + ' new charge' + (r.added === 1 ? '' : 's') + ' saved' + (r.skipped ? ', ' + r.skipped + ' already loaded' : '') +
+        (r.notMine ? ', ' + r.notMine + ' on other people’s cards skipped' : '') + '.');
+    })
+    .withFailureHandler(function (e) { state.rvBusy = false; render(); window.alert((e && e.message) || 'Could not save.'); })
+    .saveStatementCharges(DATA.token, { name: 'Statement photo', last4: state.chCard, charges: items });
+}
+
+function markNoReceipt(id) {
+  var why = window.prompt('Why is there no receipt? (for example: toll, bank fee, lost)');
+  if (why === null) return;
+  google.script.run.withSuccessHandler(function (d) { DATA.app = d; render(); })
+    .withFailureHandler(function (e) { flash((e && e.message) || 'Could not save.'); })
+    .markCharge(DATA.token, id, 'No receipt', why || 'No receipt');
+}
+function undoCharge(id) {
+  google.script.run.withSuccessHandler(function (d) { DATA.app = d; render(); })
+    .withFailureHandler(function (e) { flash((e && e.message) || 'Could not save.'); })
+    .markCharge(DATA.token, id, 'Open', '');
+}
+function addReceiptFor(c) {
+  state.linkCharge = { id: c.id, amount: c.amount, desc: c.desc };
+  state.view = 'send';
+  render();
+  window.scrollTo(0, 0);
+}
+
+function chargesView() {
+  var a = DATA.app || {};
+  var cards = a.cards || [];
+  var h = '<div class="upl"><b>Upload a card statement</b><div class="hint" style="margin:2px 0 8px">Download the statement from the bank’s website as a CSV file (best) or PDF. You can pick several files at once.</div>';
+  h += '<select id="chCard"><option value="">Card: shown in the file' + (cards.length === 1 ? ' (or ••' + esc(cards[0].last4) + ')' : '') + '</option>' +
+    cards.map(function (c) { return '<option value="' + esc(c.last4) + '"' + (state.chCard === c.last4 ? ' selected' : '') + '>Card ••' + esc(c.last4) + (DATA.user.admin ? ' — ' + esc(c.member) : '') + '</option>'; }).join('') +
+    '<option value="__other">Another card…</option></select>';
+  h += '<div class="row" style="margin-top:8px"><button class="big" id="stmtBtn"' + (state.uploading ? ' disabled' : '') + '>' + (state.uploading ? 'Reading statement…' : 'Choose statement files') + '</button>' +
+    '<button class="big alt" id="stmtCamBtn"' + (state.uploading ? ' disabled' : '') + '>Photo of paper statement</button></div>' +
+    '<div class="hint" style="margin-top:6px">Paper statement? Take a photo of each page with charges on it, straight on and in good light. You check the list before it’s saved.</div>' +
+    '<input type="file" id="stmt" accept=".csv,text/csv,application/pdf,.pdf,image/*" multiple>' +
+    '<input type="file" id="stmtCam" accept="image/*" capture="environment"></div>';
+  if (!DATA.user.uploads) h = '';
+  if (state.review) h = reviewView() + h;
+  h += '<div class="filters" style="margin-top:12px">';
+  if (DATA.user.admin && a.members) {
+    h += '<select id="chMember"><option value="">Everyone</option>' + a.members.map(function (n) {
+      return '<option value="' + esc(n) + '"' + (state.chMember === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+      '<option value="(unassigned)"' + (state.chMember === '(unassigned)' ? ' selected' : '') + '>Cards not linked to anyone</option></select>';
+  }
+  var opts = [['missing', 'Missing a receipt'], ['matched', 'Matched'], ['noreceipt', 'Marked no receipt'], ['all', 'All charges']];
+  h += '<select id="chFilter">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (state.chFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+
+  var all = (a.charges || []).filter(function (x) { return !state.chMember || (state.chMember === '(unassigned)' ? !x.member : ownedBy(x, state.chMember)); });
+  var miss = all.filter(function (x) { return x.status === 'Open'; });
+  var missAmt = miss.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+  h += '<div class="sum"><span>' + all.length + ' charge' + (all.length === 1 ? '' : 's') + '<br><small style="color:' + (miss.length ? '#c62828' : '#2e7d32') + '">' +
+    (miss.length ? miss.length + ' missing a receipt (' + money(missAmt) + ')' : 'Every charge has a receipt ✓') + '</small></span><b>' +
+    money(all.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0)) + '</b></div>';
+  if (DATA.user.admin && !state.chMember) {
+    var by = {};
+    miss.forEach(function (x) { var k = x.member || 'Not linked'; by[k] = (by[k] || 0) + 1; });
+    var keys = Object.keys(by);
+    if (keys.length) h += '<p class="who">Missing receipts: ' + keys.map(function (k) { return esc(k) + ' <b>' + by[k] + '</b>'; }).join(' · ') + '</p>';
+  }
+  var rows = chargeList();
+  if (!(a.charges || []).length) h += '<div class="center">' + (DATA.user.uploads ? 'No statements uploaded yet.' : 'No card charges yet. They show up here once your card statement is loaded.') + '</div>';
+  else if (!rows.length) h += '<div class="center">Nothing here.</div>';
+  rows.forEach(function (c, idx) {
+    var d = new Date(c.date);
+    var badge = c.status === 'Matched' ? '<span class="badge ok">Receipt ✓</span>'
+      : c.status === 'No receipt' ? '<span class="badge no">No receipt: ' + esc(c.note) + '</span>'
+      : '<span class="badge miss">Missing receipt</span>';
+    h += '<div class="ch"><div class="top" ' + (c.status === 'Matched' ? 'data-chv="' + idx + '" style="cursor:pointer"' : '') + '>' +
+      '<div class="d" style="width:46px;flex:none;font-size:13px;color:#6b7280;text-align:center;line-height:1.2"><b style="display:block;font-size:17px;color:#1b1b1b">' + d.getDate() + '</b>' + MONTHS[d.getMonth()] + '</div>' +
+      '<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px">' + esc(c.desc) + '</b>' +
+      '<span style="color:#6b7280;font-size:13px">Card ••' + esc(c.last4 || '?') + (DATA.user.admin && !state.chMember ? ' · ' + esc(c.member || 'not linked') : '') + '</span><br>' + badge + '</div>' +
+      '<div style="font-weight:700;font-size:15px;white-space:nowrap">' + money(c.amount) + '</div></div>';
+    if (c.status === 'Open') h += '<div class="acts"><button class="small solid" data-chadd="' + idx + '">Add receipt</button><button class="small" data-chno="' + idx + '">No receipt</button></div>';
+    else if (c.status === 'No receipt') h += '<div class="acts"><button class="small" data-chundo="' + idx + '">Undo</button></div>';
+    h += '</div>';
+  });
+  return h;
+}
+
+var flashTimer;
+function flash(t) { var m = document.getElementById('msg'); if (m) { m.textContent = t; clearTimeout(flashTimer); flashTimer = setTimeout(function () { var x = document.getElementById('msg'); if (x) x.textContent = ''; }, 6000); } }
+
+function tripBox() {
+  if (!DATA.app) return '<div class="trip"><span style="color:#888">Loading your trips…</span></div>';
+  var t = openTrip();
+  if (t) {
+    return '<div class="trip on"><div class="line"><div><b>On a trip: ' + esc(t.name) + '</b><br>' +
+      t.count + ' receipt' + (t.count === 1 ? '' : 's') + ', ' + money(t.total) + ' so far</div>' +
+      '<button class="small" id="endTrip"' + (state.tripBusy ? ' disabled' : '') + '>' + (state.tripBusy ? '…' : 'End trip') + '</button></div></div>';
+  }
+  if (state.tripForm) {
+    return '<div class="trip"><div style="margin-bottom:8px"><b>Start a trip</b><br><span style="color:#666">Receipts you send while the trip is on are kept together, with a total.</span></div>' +
+      '<input type="text" id="tripName" placeholder="Trip name, e.g. Sioux Falls parts run" maxlength="50">' +
+      '<div class="row" style="margin-top:8px"><button class="small solid" id="tripGo"' + (state.tripBusy ? ' disabled' : '') + '>' + (state.tripBusy ? 'Starting…' : 'Start trip') + '</button>' +
+      '<button class="small" id="tripCancel">Cancel</button></div></div>';
+  }
+  return '<div class="trip"><div class="line"><span style="color:#555">Traveling? Keep a trip’s receipts together.</span>' +
+    '<button class="small" id="tripNew">+ Start a trip</button></div></div>';
+}
+
+function render() {
+  if (!DATA.user) {
+    app.innerHTML = '<header>' + logoImg() + '<div><h1>GRHB Receipts</h1></div></header><div class="center"><p><b>This link isn’t set up.</b></p><p>Ask Hank for your personal receipts link.</p></div>';
+    return;
+  }
+  // keep focus/cursor in a text box across re-draws
+  var ae = document.activeElement, aeId = ae && ae.id, selS = null;
+  try { selS = ae && ae.selectionStart; } catch (e) {}
+
+  var h = '<header>' + logoImg() + '<div><h1>GRHB Receipts</h1><p>Hi ' + esc(DATA.user.name) + '</p></div></header>';
+  var missN = ((DATA.app && DATA.app.charges) || []).filter(function (x) { return x.status === 'Open' && (DATA.user.admin || ownedBy(x, DATA.user.name)); }).length;
+  h += '<div class="tabs"><button id="tabSend" class="' + (state.view === 'send' ? 'on' : '') + '">Send</button>' +
+       '<button id="tabHist" class="' + (state.view === 'history' ? 'on' : '') + '">Receipts</button>' +
+       '<button id="tabCh" class="' + (state.view === 'charges' ? 'on' : '') + '">Card charges' + (missN ? ' <span style="color:#c62828">(' + missN + ')</span>' : '') + '</button></div><main>';
+
+  if (state.view === 'send') {
+    if (state.linkCharge) h += '<div class="linkbar"><span>Adding the receipt for <b>' + esc(state.linkCharge.desc) + '</b> ' + money(state.linkCharge.amount) + '. Take or choose the photo now.</span><button class="small" id="linkCancel">Cancel</button></div>';
+    h += tripBox();
+    if (DATA.user && !DATA.user.email && !state.emailForm && lsGet('emailLater', '') !== new Date().toDateString()) state.emailForm = 'ask';
+    if (state.emailForm) h += emailBox();
+    h += '<h2 style="display:flex;justify-content:space-between;align-items:center">1. Which company is this for?' +
+      (DATA.allCompanies && !state.coEdit ? '<button class="small" id="coEdit" style="padding:5px 10px;font-size:13px">Choose companies</button>' : '') + '</h2>';
+    if (state.coEdit) {
+      h += '<div class="hint" style="margin:0 0 8px">Tap to turn companies on or off on your Send screen.</div><div class="grid">';
+      DATA.allCompanies.forEach(function (c) {
+        h += '<div class="chip' + (state.coPick.indexOf(c.code) >= 0 ? ' on' : '') + '" data-copick="' + c.code + '">' + (state.coPick.indexOf(c.code) >= 0 ? '✓ ' : '') + esc(c.name) + '</div>';
+      });
+      h += '</div><div class="row" style="margin-top:8px"><button class="small solid" id="coSave"' + (state.coBusy ? ' disabled' : '') + '>' + (state.coBusy ? 'Saving…' : 'Save') + '</button>' +
+        '<button class="small" id="coAll">All</button><button class="small" id="coCancel">Cancel</button></div>';
+    } else {
+    h += '<div class="grid">';
+    DATA.companies.forEach(function (c) {
+      h += '<div class="chip' + (state.company === c.code ? ' on' : '') + '" data-co="' + c.code + '">' + esc(c.name) + '</div>';
+    });
+    h += '</div>';
+    }
+    h += '<h2>2. What for? <span style="font-weight:400;color:#888">(optional)</span></h2><div class="grid">';
+    DATA.categories.forEach(function (c) {
+      h += '<div class="chip' + (state.category === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</div>';
+    });
+    h += '</div><div style="margin-top:8px"><input type="text" id="note" placeholder="Note (optional), e.g. job name" value="' + esc(state.note) + '"></div>';
+    h += '<h2>3. Add receipts</h2><div class="row">' +
+         '<button class="big" id="camBtn">Take photo</button>' +
+         '<button class="big alt" id="pickBtn">Choose from phone</button></div>' +
+         '<div class="hint">You can choose several photos, screenshots or PDFs at once. The app reads the total — check it before you send.</div>' +
+         '<input type="file" id="cam" accept="image/*" capture="environment">' +
+         '<input type="file" id="pick" accept="image/*,application/pdf" multiple>';
+    if (state.queue.length) {
+      h += '<div class="list">';
+      state.queue.slice().reverse().forEach(function (i) {
+        var label = { waiting: 'Waiting to send', sending: 'Sending…', sent: 'Sent ✓', error: 'Not sent yet' }[i.status];
+        var editable = i.status === 'waiting' || i.status === 'error';
+        var amtHtml = editable
+          ? '<div class="amt"><span>$</span><input id="amt_' + i.clientId + '" data-amt="' + i.clientId + '" inputmode="decimal" placeholder="Total" value="' + esc(i.amount) + '">' +
+            (i.ocr === 'pending' ? '<small>reading total…</small>' : i.ocr === 'fail' && !i.amount ? '<small>type the total</small>' : '') + '</div>'
+          : (cleanAmt(i.amount) !== '' ? ' · ' + money(cleanAmt(i.amount)) : '');
+        h += '<div class="item">' + (i.thumb ? '<img src="' + i.thumb + '">' : '<div class="pdf">PDF</div>') +
+          '<div class="meta"><b>' + esc(coName(i.company) || 'Pick a company') + (i.category ? ' · ' + esc(i.category) : '') + '</b>' +
+          '<span class="st ' + i.status + '">' + label + '</span>' + (i.linked ? '<br><small style="color:#6b7280">For charge: ' + esc(i.linked) + '</small>' : '') + amtHtml + '</div>' +
+          (editable ? '<button class="x" data-del="' + i.clientId + '">×</button>' : '') + '</div>';
+      });
+      h += '</div>';
+    }
+    var pending = state.queue.filter(function (i) { return i.status !== 'sent'; }).length;
+    var sentCount = state.queue.filter(function (i) { return i.status === 'sent'; }).length;
+    var readingNow = state.queue.some(function (i) { return i.status === 'waiting' && !i.submitted && i.ocr === 'pending'; });
+    h += '</main><footer><button class="big" id="sendBtn"' + (pending && !state.sending && !readingNow ? '' : ' disabled') + '>' +
+      (state.sending ? 'Sending…' : readingNow ? 'Reading totals…' : pending ? 'Send ' + pending + ' receipt' + (pending > 1 ? 's' : '') : (sentCount ? 'All sent ✓' : 'Send')) +
+      '</button><p class="msg" id="msg"></p></footer>';
+  } else if (state.view === 'charges') {
+    h += DATA.app ? chargesView() : '<div class="center">Loading…</div>';
+    h += '</main><footer><button class="big alt" id="refreshBtn"' + (state.refreshing ? ' disabled' : '') + '>' + (state.refreshing ? 'Refreshing\u2026' : 'Refresh') + '</button><p class="msg" id="msg"></p></footer>';
+  } else {
+    var a = DATA.app || { trips: [], history: [] };
+    h += '<div class="filters">';
+    if (DATA.user.admin && a.members) {
+      h += '<select id="hMember"><option value="">Everyone</option>' + a.members.map(function (n) {
+        return '<option value="' + esc(n) + '"' + (state.histMember === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+    }
+    var opts = [['month', 'This month'], ['lastmonth', 'Last month'], ['range', 'Pick dates (statement)'], ['year', 'This year'], ['all', 'Everything']];
+    h += '<select id="hFilter">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (state.histFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+    var trips = (a.trips || []).filter(function (t) { return !state.histMember || t.member === state.histMember; });
+    if (trips.length) {
+      h += '<optgroup label="Trips">' + trips.map(function (t) {
+        var d = new Date(t.started);
+        return '<option value="trip:' + t.id + '"' + (state.histFilter === 'trip:' + t.id ? ' selected' : '') + '>Trip: ' + esc(t.name) +
+          (DATA.user.admin ? ' (' + esc(t.member) + ')' : '') + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (t.status === 'Open' ? ' · on now' : '') + '</option>';
+      }).join('') + '</optgroup>';
+    }
+    h += '</select></div>';
+    if (state.histFilter === 'range') {
+      h += '<div class="filters" style="align-items:flex-end">' +
+        '<label style="flex:1;font-size:13px;color:#6b7280">From<br><input type="date" id="hFrom" value="' + esc(state.histFrom) + '" style="width:100%"></label>' +
+        '<label style="flex:1;font-size:13px;color:#6b7280">To<br><input type="date" id="hTo" value="' + esc(state.histTo) + '" style="width:100%"></label></div>';
+    }
+    h += '<div class="row" style="margin-top:8px"><button class="small' + (state.histGroup ? '' : ' solid') + '" id="hByDate">By date</button>' +
+      '<button class="small' + (state.histGroup ? ' solid' : '') + '" id="hByCo">By company</button>' +
+      '<button class="small" id="hPrint" style="margin-left:auto"' + (state.printBusy ? ' disabled' : '') + '>' + (state.printBusy ? 'Making PDF…' : '🖨 Print / PDF') + '</button></div>';
+    var rows = filteredHistory();
+    var total = 0, missing = 0;
+    rows.forEach(function (r) { if (r.amount === '' || r.amount == null) missing++; else total += Number(r.amount); });
+    if (state.histFilter === 'range' && (state.histFrom || state.histTo)) h += '<div class="hint" style="margin:10px 0 0">' + esc(fmtYmd(state.histFrom) || 'Start') + ' – ' + esc(fmtYmd(state.histTo) || 'today') + '</div>';
+    h += '<div class="sum"><span>' + rows.length + ' receipt' + (rows.length === 1 ? '' : 's') +
+      (missing ? '<br><small style="color:#888">' + missing + ' without an amount</small>' : '') + '</span><b>' + money(total) + '</b></div>';
+    if (state.histLoading || !DATA.app) h += '<div class="center">Loading…</div>';
+    else if (!rows.length) h += '<div class="center">No receipts here yet.</div>';
+    var rowHtml = function (r, idx, showCo) {
+      var d = new Date(r.t);
+      var sub = [r.category, r.trip ? 'Trip: ' + r.trip : '', r.note, DATA.user.admin && !state.histMember ? r.name : ''].filter(String).join(' · ');
+      return '<div class="hrow" data-h="' + idx + '"><div class="d"><b>' + d.getDate() + '</b>' + MONTHS[d.getMonth()] + '</div>' +
+        '<div class="m"><b>' + esc(showCo ? r.company : (sub || r.company)) + '</b><span>' + esc(showCo ? sub : '') + '</span></div>' +
+        '<div class="a' + (r.amount === '' ? ' none' : '') + '">' + (r.amount === '' ? '—' : money(r.amount)) + '</div></div>';
+    };
+    if (!state.histGroup) {
+      rows.forEach(function (r, idx) { h += rowHtml(r, idx, true); });
+    } else {
+      var groups = {}, order = [];
+      rows.forEach(function (r, idx) {
+        if (!groups[r.company]) { groups[r.company] = { list: [], total: 0, missing: 0 }; order.push(r.company); }
+        var g = groups[r.company]; g.list.push(idx);
+        if (r.amount === '' || r.amount == null) g.missing++; else g.total += Number(r.amount);
+      });
+      var rank = function (name) { for (var i = 0; i < ((DATA.allCompanies || DATA.companies).length); i++) if ((DATA.allCompanies || DATA.companies)[i].name === name) return i; return 99; };
+      order.sort(function (x, y) { return rank(x) - rank(y); });
+      order.forEach(function (co) {
+        var g = groups[co];
+        h += '<div class="cohead"><span>' + esc(co) + '<small>' + g.list.length + ' receipt' + (g.list.length === 1 ? '' : 's') + (g.missing ? ' · ' + g.missing + ' without an amount' : '') + '</small></span><b>' + money(g.total) + '</b></div>';
+        g.list.forEach(function (idx) { h += rowHtml(rows[idx], idx, false); });
+      });
+    }
+    h += '<p class="hint" style="margin:18px 0 6px;text-align:center">Your email for forwarded receipts: <b>' + esc((DATA.user && DATA.user.email) || 'not set') + '</b> · <a href="#" id="emailChange">' + (DATA.user && DATA.user.email ? 'Change' : 'Add') + '</a></p>';
+    h += '</main><footer><button class="big alt" id="refreshBtn"' + (state.refreshing ? ' disabled' : '') + '>' + (state.refreshing ? 'Refreshing\u2026' : 'Refresh') + '</button><p class="msg" id="msg"></p></footer>';
+  }
+  app.innerHTML = h;
+
+  // ---- wire up ----
+  document.getElementById('tabSend').onclick = function () { state.view = 'send'; render(); };
+  document.getElementById('tabHist').onclick = function () { state.view = 'history'; state.histLoading = true; render(); refreshData(); };
+  document.getElementById('tabCh').onclick = function () { state.view = 'charges'; render(); refreshData(); };
+  if (state.view === 'send') {
+    app.querySelectorAll('[data-co]').forEach(function (el) { el.onclick = function () { state.company = el.getAttribute('data-co'); lsSet('company', state.company); retagWaiting(); render(); }; });
+    bindEmailBox();
+    var ce = document.getElementById('coEdit');
+    if (ce) ce.onclick = function () { state.coEdit = true; state.coPick = DATA.companies.map(function (c) { return c.code; }); render(); };
+    app.querySelectorAll('[data-copick]').forEach(function (el) { el.onclick = function () {
+      var c = el.getAttribute('data-copick'), i = state.coPick.indexOf(c);
+      if (i >= 0) state.coPick.splice(i, 1); else state.coPick.push(c);
+      render();
+    }; });
+    var ca = document.getElementById('coAll'); if (ca) ca.onclick = function () { state.coPick = DATA.allCompanies.map(function (c) { return c.code; }); render(); };
+    var cc = document.getElementById('coCancel'); if (cc) cc.onclick = function () { state.coEdit = false; render(); };
+    var cs = document.getElementById('coSave');
+    if (cs) cs.onclick = function () {
+      if (!state.coPick.length) { flash('Pick at least one company.'); return; }
+      state.coBusy = true; render();
+      google.script.run
+        .withSuccessHandler(function (r) {
+          state.coBusy = false; state.coEdit = false;
+          DATA.companies = r.companies; DATA.user.defaultCompany = r.defaultCompany;
+          if (!coName(state.company)) { state.company = DATA.companies.length === 1 ? DATA.companies[0].code : r.defaultCompany; lsSet('company', state.company); retagWaiting(); }
+          render();
+        })
+        .withFailureHandler(function (e) { state.coBusy = false; render(); flash((e && e.message) || 'Could not save.'); })
+        .setMyCompanies(DATA.token, DATA.allCompanies.map(function (c) { return c.code; }).filter(function (c) { return state.coPick.indexOf(c) >= 0; }));
+    };
+    app.querySelectorAll('[data-cat]').forEach(function (el) { el.onclick = function () { var c = el.getAttribute('data-cat'); state.category = state.category === c ? '' : c; retagWaiting(); render(); }; });
+    app.querySelectorAll('[data-del]').forEach(function (el) { el.onclick = function () { removeItem(el.getAttribute('data-del')); }; });
+    app.querySelectorAll('[data-amt]').forEach(function (el) {
+      el.oninput = function () {
+        var id = el.getAttribute('data-amt');
+        var it = state.queue.filter(function (i) { return i.clientId === id; })[0];
+        if (it) { it.amount = el.value; dbPut(it); }
+      };
+    });
+    var note = document.getElementById('note'); note.oninput = function () { state.note = note.value; retagWaiting(); };
+    var cam = document.getElementById('cam'), pick = document.getElementById('pick');
+    document.getElementById('camBtn').onclick = function () { cam.click(); };
+    document.getElementById('pickBtn').onclick = function () { pick.click(); };
+    cam.onchange = function () { addFiles(cam.files); cam.value = ''; };
+    pick.onchange = function () { addFiles(pick.files); pick.value = ''; };
+    document.getElementById('sendBtn').onclick = submitAll;
+    var b;
+    if ((b = document.getElementById('tripNew'))) b.onclick = function () { state.tripForm = true; render(); var i = document.getElementById('tripName'); if (i) i.focus(); };
+    if ((b = document.getElementById('tripCancel'))) b.onclick = function () { state.tripForm = false; render(); };
+    if ((b = document.getElementById('tripGo'))) b.onclick = startTrip;
+    if ((b = document.getElementById('endTrip'))) b.onclick = endTrip;
+    if ((b = document.getElementById('linkCancel'))) b.onclick = function () { state.linkCharge = null; render(); };
+  } else if (state.view === 'charges') {
+    var chs = chargeList();
+    var sel = document.getElementById('chCard');
+    if (sel) sel.onchange = function () {
+      if (sel.value === '__other') {
+        var v = (window.prompt('Last 4 digits of the card this statement is for:') || '').replace(/\D/g, '').slice(-4);
+        state.chCard = v.length === 4 ? v : '';
+        if (state.chCard && !(DATA.app.cards || []).some(function (c) { return c.last4 === state.chCard; })) (DATA.app.cards = DATA.app.cards || []).push({ last4: state.chCard, member: DATA.user.name });
+        render();
+      } else state.chCard = sel.value;
+    };
+    var st = document.getElementById('stmt');
+    if (st) document.getElementById('stmtBtn').onclick = function () { st.click(); };
+    if (st) st.onchange = function () { uploadStatements(st.files); st.value = ''; };
+    var sc = document.getElementById('stmtCam');
+    if (sc) document.getElementById('stmtCamBtn').onclick = function () { sc.click(); };
+    if (sc) sc.onchange = function () { statementPhotos(sc.files); sc.value = ''; };
+    app.querySelectorAll('[data-rvon]').forEach(function (el) { el.onchange = function () { state.review.items[Number(el.getAttribute('data-rvon'))].on = el.checked; render(); }; });
+    app.querySelectorAll('[data-rvamt]').forEach(function (el) { el.onchange = function () { state.review.items[Number(el.getAttribute('data-rvamt'))].amount = el.value; render(); }; });
+    var rb;
+    if ((rb = document.getElementById('rvSave'))) rb.onclick = saveReview;
+    if ((rb = document.getElementById('rvMore'))) rb.onclick = function () { sc.click(); };
+    if ((rb = document.getElementById('rvCancel'))) rb.onclick = function () { if (window.confirm('Throw away the charges read from your photo?')) { state.review = null; render(); } };
+    var cf = document.getElementById('chFilter'); cf.onchange = function () { state.chFilter = cf.value; render(); };
+    var cm = document.getElementById('chMember'); if (cm) cm.onchange = function () { state.chMember = cm.value; lsSet('chMember', cm.value); cm.blur(); render(); };
+    app.querySelectorAll('[data-chadd]').forEach(function (el) { el.onclick = function () { addReceiptFor(chs[Number(el.getAttribute('data-chadd'))]); }; });
+    app.querySelectorAll('[data-chno]').forEach(function (el) { el.onclick = function () { markNoReceipt(chs[Number(el.getAttribute('data-chno'))].id); }; });
+    app.querySelectorAll('[data-chundo]').forEach(function (el) { el.onclick = function () { undoCharge(chs[Number(el.getAttribute('data-chundo'))].id); }; });
+    app.querySelectorAll('[data-chv]').forEach(function (el) {
+      el.onclick = function () {
+        var c = chs[Number(el.getAttribute('data-chv'))]; if (!c || !c.fileId) return;
+        var d = new Date(c.date);
+        openViewer(c.fileId, c.desc + ' \u00b7 ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ' \u00b7 ' + money(c.amount));
+      };
+    });
+    document.getElementById('refreshBtn').onclick = refreshNow;
+  } else {
+    var ec = document.getElementById('emailChange'); if (ec) ec.onclick = function () { state.view = 'send'; state.emailForm = 'edit'; render(); window.scrollTo(0, 0); };
+    var hf = document.getElementById('hFilter'); hf.onchange = function () {
+      state.histFilter = hf.value;
+      if (hf.value === 'range' && !state.histFrom && !state.histTo) { var n = new Date(); state.histTo = ymd(n); state.histFrom = ymd(new Date(n.getFullYear(), n.getMonth() - 1, n.getDate() + 1)); }
+      render();
+    };
+    var hFrom = document.getElementById('hFrom'); if (hFrom) hFrom.onchange = function () { state.histFrom = hFrom.value; lsSet('histFrom', state.histFrom); render(); };
+    var hTo = document.getElementById('hTo'); if (hTo) hTo.onchange = function () { state.histTo = hTo.value; lsSet('histTo', state.histTo); render(); };
+    document.getElementById('hByDate').onclick = function () { state.histGroup = false; lsSet('histGroup', ''); render(); };
+    document.getElementById('hPrint').onclick = printHistory;
+    document.getElementById('hByCo').onclick = function () { state.histGroup = true; lsSet('histGroup', '1'); render(); };
+    var hm = document.getElementById('hMember'); if (hm) hm.onchange = function () { state.histMember = hm.value; lsSet('histMember', hm.value); hm.blur(); if (state.histFilter.indexOf('trip:') === 0) state.histFilter = 'all'; render(); };
+    var list = filteredHistory();
+    app.querySelectorAll('[data-h]').forEach(function (el) {
+      el.onclick = function () {
+        var r = list[Number(el.getAttribute('data-h'))]; if (!r || !r.fileId) return;
+        var d = new Date(r.t);
+        openViewer(r.fileId, r.company + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (r.amount !== '' ? ' · ' + money(r.amount) : ''), true, r.amount);
+      };
+    });
+    document.getElementById('refreshBtn').onclick = refreshNow;
+  }
+  // Only text boxes get focus back. Re-focusing a drop-down or date box makes the phone pop its picker open again.
+  var aeType = ae ? String(ae.type || '').toLowerCase() : '';
+  if (aeId && ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && /^(text|email|search|tel|number|url|password)?$/.test(aeType)))) {
+    var el2 = document.getElementById(aeId);
+    if (el2) { el2.focus(); try { if (selS != null) el2.setSelectionRange(selS, selS); } catch (e) {} }
+  }
+}
+
+state.company = lsGet('company', '') || (DATA.user && DATA.user.defaultCompany) || null;
+if (DATA.user && DATA.user.admin) { state.histMember = lsGet('histMember', ''); state.chMember = lsGet('chMember', ''); }
+// Show the last data we had right away (saved on this phone), then refresh it from the server.
+try { var cachedApp = localStorage.getItem(KEY + 'app_' + DATA.token); if (cachedApp && !DATA.app) DATA.app = JSON.parse(cachedApp); } catch (e) {}
+state.histFrom = lsGet('histFrom', ''); state.histTo = lsGet('histTo', ''); state.histGroup = lsGet('histGroup', '') === '1';
+if (state.company && !coName(state.company)) state.company = (DATA.user && DATA.user.defaultCompany) || null;
+if (DATA.companies.length === 1) state.company = DATA.companies[0].code;
+openDb().then(dbAll).then(function (items) {
+  items.forEach(function (i) {
+    if (i.status === 'sending') i.status = 'waiting';
+    if (i.ocr === undefined) i.ocr = 'done';
+    if (i.amount === undefined) i.amount = '';
+    state.queue.push(i);
+  });
+  render();
+  readTotals();
+  refreshData();
+  if (state.queue.some(function (i) { return i.submitted; })) { flash('You have receipts that were not sent yet. Sending now…'); sendAll(); }
+  else if (state.queue.length) { flash('You have photos waiting. Check the company and total, then tap Send.'); }
+});
+window.addEventListener('online', function () { sendAll(); });
+render();
+APP_RENDER = render;
+}
+startApp();
 </script>
 </body>
 </html>

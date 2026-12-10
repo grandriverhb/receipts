@@ -695,7 +695,7 @@ function showPdfPages(box, b64, fallback) {
   }).catch(function () { fallback(); });
 }
 
-// ---- card charges ----
+// ---- reconcile (card charges vs. receipts) ----
 function ownedBy(x, name) { return String(x.member || '').split(' & ').indexOf(name) >= 0; }
 function chargeList() {
   var c = (DATA.app && DATA.app.charges) || [];
@@ -876,6 +876,7 @@ function chargesView() {
   var all = (a.charges || []).filter(function (x) { return !state.chMember || (state.chMember === '(unassigned)' ? !x.member : ownedBy(x, state.chMember)); });
   var miss = all.filter(function (x) { return x.status === 'Open'; });
   var missAmt = miss.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+  h += '<p class="hint" style="margin:10px 0 0">Match each charge on your card statement to its receipt.</p>';
   h += '<div class="sum"><span>' + all.length + ' charge' + (all.length === 1 ? '' : 's') + '<br><small style="color:' + (miss.length ? '#c62828' : '#2e7d32') + '">' +
     (miss.length ? miss.length + ' missing a receipt (' + money(missAmt) + ')' : 'Every charge has a receipt ✓') + '</small></span><b>' +
     money(all.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0)) + '</b></div>';
@@ -886,7 +887,7 @@ function chargesView() {
     if (keys.length) h += '<p class="who">Missing receipts: ' + keys.map(function (k) { return esc(k) + ' <b>' + by[k] + '</b>'; }).join(' · ') + '</p>';
   }
   var rows = chargeList();
-  if (!(a.charges || []).length) h += '<div class="center">' + (DATA.user.uploads ? 'No statements uploaded yet.' : 'No card charges yet. They show up here once your card statement is loaded.') + '</div>';
+  if (!(a.charges || []).length) h += '<div class="center">' + (DATA.user.uploads ? 'No statements uploaded yet.' : 'Nothing to reconcile yet. Charges show up here once your card statement is loaded.') + '</div>';
   else if (!rows.length) h += '<div class="center">Nothing here.</div>';
   rows.forEach(function (c, idx) {
     var d = new Date(c.date);
@@ -939,7 +940,7 @@ function render() {
   var missN = ((DATA.app && DATA.app.charges) || []).filter(function (x) { return x.status === 'Open' && (DATA.user.admin || ownedBy(x, DATA.user.name)); }).length;
   h += '<div class="tabs"><button id="tabSend" class="' + (state.view === 'send' ? 'on' : '') + '">Send</button>' +
        '<button id="tabHist" class="' + (state.view === 'history' ? 'on' : '') + '">Receipts</button>' +
-       '<button id="tabCh" class="' + (state.view === 'charges' ? 'on' : '') + '">Card charges' + (missN ? ' <span style="color:#c62828">(' + missN + ')</span>' : '') + '</button></div><main>';
+       '<button id="tabCh" class="' + (state.view === 'charges' ? 'on' : '') + '">Reconcile' + (missN ? ' <span style="color:#c62828">(' + missN + ')</span>' : '') + '</button></div><main>';
 
   if (state.view === 'send') {
     if (state.linkCharge) h += '<div class="linkbar"><span>Adding the receipt for <b>' + esc(state.linkCharge.desc) + '</b> ' + money(state.linkCharge.amount) + '. Take or choose the photo now.</span><button class="small" id="linkCancel">Cancel</button></div>';

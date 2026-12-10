@@ -66,6 +66,11 @@
   .hrow .m span { color:var(--muted); font-size:13px; }
   .hrow .a { font-weight:700; font-size:15px; white-space:nowrap; }
   .hrow .a.none { color:#aaa; font-weight:400; }
+  .sico { position:relative; width:40px; height:40px; flex:none; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  .sico i { font-style:normal; color:#fff; font-weight:700; font-size:18px; }
+  .sico img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; padding:5px; box-sizing:border-box; border:1px solid #eee; border-radius:10px; }
+  .hrow .m small { display:block; color:var(--muted); font-size:12px; }
+  .item .undo { background:none; border:none; color:#1e6bd6; font-size:13px; padding:4px 0 0; text-decoration:underline; }
   .cohead { display:flex; justify-content:space-between; align-items:baseline; margin:18px 0 2px; padding:8px 10px; border-left:4px solid var(--blue); background:#f7f9fc; border-radius:6px; }
   .cohead span { font-weight:700; font-size:15px; }
   .cohead small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
@@ -187,6 +192,171 @@ function cleanAmt(v) { var n = parseFloat(String(v || '').replace(/[$,\s]/g, '')
 var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function openTrip() { return DATA.app && DATA.app.openTrip; }
 
+// ---- stores: name + logo for each receipt and card charge ----
+var BRANDS = [
+  [/WAL[\s\-*]?MART|WALMART|WM SUPERCENTER/i, 'Walmart', 'walmart.com'], [/SAM'?S\s?CLUB/i, "Sam's Club", 'samsclub.com'], [/HY[\s\-]?VEE/i, 'Hy-Vee', 'hy-vee.com'],
+  [/CASEY'?S/i, "Casey's", 'caseys.com'], [/MC\s?DONALD'?S/i, "McDonald's", 'mcdonalds.com'], [/AMAZON PRIME|PRIME VIDEO/i, 'Amazon Prime', 'amazon.com'],
+  [/AUDIBLE/i, 'Audible', 'audible.com'], [/AMAZON|AMZN/i, 'Amazon', 'amazon.com'], [/BOMGAARS/i, 'Bomgaars', 'bomgaars.com'],
+  [/TRACTOR SUPPLY/i, 'Tractor Supply', 'tractorsupply.com'], [/MENARDS/i, 'Menards', 'menards.com'], [/HOME DEPOT/i, 'The Home Depot', 'homedepot.com'],
+  [/LOWE'?S/i, "Lowe's", 'lowes.com'], [/O'?REILLY/i, "O'Reilly Auto Parts", 'oreillyauto.com'], [/AUTOZONE/i, 'AutoZone', 'autozone.com'],
+  [/\bNAPA\b/i, 'NAPA Auto Parts', 'napaonline.com'], [/FASTENAL/i, 'Fastenal', 'fastenal.com'], [/GRAINGER/i, 'Grainger', 'grainger.com'],
+  [/MCMASTER/i, 'McMaster-Carr', 'mcmaster.com'], [/HARBOR FREIGHT/i, 'Harbor Freight', 'harborfreight.com'], [/NORTHERN TOOL/i, 'Northern Tool', 'northerntool.com'],
+  [/COSTCO/i, 'Costco', 'costco.com'], [/\bALDI\b/i, 'Aldi', 'aldi.us'], [/BREAK\s?TIME/i, 'Break Time', 'breaktime.com'], [/MARATHON/i, 'Marathon', 'marathonbrand.com'],
+  [/\bSHELL\b/i, 'Shell', 'shell.us'], [/PHILLIPS\s?66/i, 'Phillips 66', 'phillips66gas.com'], [/CONOCO/i, 'Conoco', 'conoco.com'],
+  [/QUIK\s?TRIP|\bQT\s?\d/i, 'QuikTrip', 'quiktrip.com'], [/KUM\s?&\s?GO/i, 'Kum & Go', 'kumandgo.com'], [/LOVE'?S TRAVEL|LOVE'?S #|LOVES #/i, "Love's", 'loves.com'],
+  [/PILOT|FLYING J/i, 'Pilot Flying J', 'pilotflyingj.com'], [/MAVERIK/i, 'Maverik', 'maverik.com'], [/KWIK\s?TRIP|KWIK\s?STAR/i, 'Kwik Trip', 'kwiktrip.com'],
+  [/SUBWAY/i, 'Subway', 'subway.com'], [/WENDY'?S/i, "Wendy's", 'wendys.com'], [/BURGER KING/i, 'Burger King', 'bk.com'], [/TACO BELL/i, 'Taco Bell', 'tacobell.com'],
+  [/CHICK[\s\-]?FIL[\s\-]?A/i, 'Chick-fil-A', 'chick-fil-a.com'], [/CULVER'?S/i, "Culver's", 'culvers.com'], [/ARBY'?S/i, "Arby's", 'arbys.com'],
+  [/SONIC DRIVE|SONIC #/i, 'Sonic', 'sonicdrivein.com'], [/DAIRY QUEEN/i, 'Dairy Queen', 'dairyqueen.com'], [/PIZZA HUT/i, 'Pizza Hut', 'pizzahut.com'],
+  [/DOMINO'?S/i, "Domino's", 'dominos.com'], [/HARDEE'?S/i, "Hardee's", 'hardees.com'], [/CHURCH'?S/i, "Church's Chicken", 'churchs.com'],
+  [/STARBUCKS/i, 'Starbucks', 'starbucks.com'], [/DOLLAR GENERAL/i, 'Dollar General', 'dollargeneral.com'], [/WALGREENS/i, 'Walgreens', 'walgreens.com'],
+  [/\bCVS\b/i, 'CVS', 'cvs.com'], [/\bTARGET\b/i, 'Target', 'target.com'], [/BEST BUY/i, 'Best Buy', 'bestbuy.com'], [/STAPLES/i, 'Staples', 'staples.com'],
+  [/SCHEELS/i, 'Scheels', 'scheels.com'], [/CABELA'?S/i, "Cabela's", 'cabelas.com'], [/BASS PRO/i, 'Bass Pro Shops', 'basspro.com'],
+  [/RURAL KING/i, 'Rural King', 'ruralking.com'], [/FLEET FARM/i, 'Fleet Farm', 'fleetfarm.com'], [/ATWOODS/i, 'Atwoods', 'atwoods.com'],
+  [/ACE HARDWARE/i, 'Ace Hardware', 'acehardware.com'], [/TRUE VALUE/i, 'True Value', 'truevalue.com'], [/SHERWIN/i, 'Sherwin-Williams', 'sherwin-williams.com'],
+  [/KIMBALL MIDWEST/i, 'Kimball Midwest', 'kimballmidwest.com'], [/ULINE/i, 'Uline', 'uline.com'], [/AZURE STANDARD/i, 'Azure Standard', 'azurestandard.com'],
+  [/APPLE\.COM|APPLE STORE|^APPLE\b/i, 'Apple', 'apple.com'], [/EBAY/i, 'eBay', 'ebay.com'], [/YOUTUBE/i, 'YouTube Premium', 'youtube.com'],
+  [/GOOGLE/i, 'Google', 'google.com'], [/FULLSCRIPT/i, 'Fullscript', 'fullscript.com'], [/OLIGHT/i, 'Olight', 'olightstore.com'],
+  [/GREAT COURSES/i, 'The Great Courses', 'thegreatcourses.com'], [/JUST\.?INGREDIENTS/i, 'Just Ingredients', 'justingredients.us'],
+  [/BIOTRUST/i, 'BioTrust', 'biotrust.com'], [/JASPR/i, 'Jaspr', 'jaspr.co'], [/UBER/i, 'Uber', 'uber.com'], [/LYFT/i, 'Lyft', 'lyft.com'],
+  [/QUALITY INN/i, 'Quality Inn', 'choicehotels.com'], [/HAMPTON INN/i, 'Hampton Inn', 'hilton.com'], [/HOLIDAY INN/i, 'Holiday Inn', 'ihg.com'],
+  [/SUPER 8/i, 'Super 8', 'wyndhamhotels.com'], [/MOTEL 6/i, 'Motel 6', 'motel6.com'], [/DELTA AIR/i, 'Delta', 'delta.com'],
+  [/SOUTHWEST/i, 'Southwest Airlines', 'southwest.com'], [/UNITED AIR/i, 'United Airlines', 'united.com'], [/AMERICAN AIRLINES/i, 'American Airlines', 'aa.com'],
+  [/NETFLIX/i, 'Netflix', 'netflix.com'], [/SPOTIFY/i, 'Spotify', 'spotify.com'], [/MICROSOFT/i, 'Microsoft', 'microsoft.com'], [/ADOBE/i, 'Adobe', 'adobe.com'],
+  [/VERIZON/i, 'Verizon', 'verizon.com'], [/AT&T|ATT\*/i, 'AT&T', 'att.com'], [/T-MOBILE/i, 'T-Mobile', 't-mobile.com'], [/PAYPAL/i, 'PayPal', 'paypal.com']
+];
+function brandOf(text) {
+  var t = String(text || '');
+  for (var i = 0; i < BRANDS.length; i++) if (BRANDS[i][0].test(t)) return { name: BRANDS[i][1], domain: BRANDS[i][2] };
+  return null;
+}
+// "SQ *JOE'S CAFE 816-555-1212 MO" -> "Joe's Cafe"
+function cleanDesc(desc) {
+  var s = String(desc || '').replace(/^(TST|SQ|SP|PY|DD|IC|PAYPAL|PP)\s?\*\s*/i, '').replace(/^SP\s+/, '')
+    .replace(/\b(https?:\/\/)?[\w.\-]+\.(com|net|org|us|co)(\/\S*)?/ig, ' ').replace(/\b\d{3}[\-.\s]?\d{3}[\-.\s]?\d{4}\b/g, ' ')
+    .replace(/#\s?\d+.*$/, ' ').replace(/\s[A-Z]{2}$/, ' ').replace(/\b[A-Z0-9]*\d[A-Z0-9]*\b/g, ' ').replace(/[^A-Za-z&'.\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length > 26) s = s.split(' ').slice(0, 3).join(' ');
+  if (s === s.toUpperCase()) s = s.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/'S\b/g, "'s");
+  return s;
+}
+var chargeByFile_ = null, chargeByFileSrc_ = null;
+function chargeForFile(fileId) {
+  var cs = (DATA.app && DATA.app.charges) || [];
+  if (chargeByFileSrc_ !== cs) { chargeByFile_ = {}; chargeByFileSrc_ = cs; cs.forEach(function (c) { if (c.fileId) chargeByFile_[c.fileId] = c; }); }
+  return fileId ? chargeByFile_[fileId] : null;
+}
+// Store for a receipt in the Receipts list: read off the receipt, else from the card charge it matched.
+function storeOf(r) {
+  if (r.store) return brandOf(r.store) || { name: r.store };
+  var c = chargeForFile(r.fileId);
+  if (c) return brandOf(c.desc) || { name: cleanDesc(c.desc) || c.desc };
+  if (r.source === 'Email') return brandOf(r.note);
+  return null;
+}
+function storeOfCharge(c) { return brandOf(c.desc) || { name: cleanDesc(c.desc) || c.desc }; }
+var ICON_COLORS = ['#1e6bd6', '#0f8a5f', '#c2410c', '#7c3aed', '#b91c1c', '#0e7490', '#a16207', '#be185d'];
+function storeIcon(st, label) {
+  var name = (st && st.name) || label || '?';
+  var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  var img = st && st.domain ? '<img src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(st.domain) + '&sz=64" alt="" loading="lazy" onerror="this.remove()" onload="if(this.naturalWidth<24)this.remove()">' : '';
+  return '<span class="sico" style="background:' + ICON_COLORS[h % ICON_COLORS.length] + '"><i>' + esc(name.replace(/^the\s+/i, '').charAt(0).toUpperCase()) + '</i>' + img + '</span>';
+}
+
+// ---- photos: find the receipt in the picture, cut away the background and straighten it ----
+function cropReceipt(img) {
+  try {
+    var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    if (!W || !H) return null;
+    var s = Math.min(1, 360 / Math.max(W, H)), w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var cx = c.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+    var px = cx.getImageData(0, 0, w, h).data, n = w * h, v = new Uint8Array(n), hist = new Array(256).fill(0);
+    for (var i = 0; i < n; i++) { var r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]; var m = Math.min(r, g, b); v[i] = m; hist[m]++; }
+    // Otsu: split "paper" (bright, not colourful) from everything else
+    var sum = 0; for (var k = 0; k < 256; k++) sum += k * hist[k];
+    var sumB = 0, wB = 0, best = 0, thr = 128;
+    for (var t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; var wF = n - wB; if (!wF) break; sumB += t * hist[t];
+      var mB = sumB / wB, mF = (sum - sumB) / wF, between = wB * wF * (mB - mF) * (mB - mF); if (between > best) { best = between; thr = t; } }
+    var mask = new Uint8Array(n); for (i = 0; i < n; i++) mask[i] = v[i] > thr ? 1 : 0;
+    // erode once so a bright table touching the receipt doesn't join it
+    var er = new Uint8Array(n);
+    for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) { var p = y * w + x;
+      er[p] = mask[p] && mask[p - 1] && mask[p + 1] && mask[p - w] && mask[p + w] ? 1 : 0; }
+    // biggest bright blob
+    var lab = new Int32Array(n), bestLab = 0, bestSize = 0, cur = 0, stack = new Int32Array(n);
+    for (i = 0; i < n; i++) {
+      if (!er[i] || lab[i]) continue; cur++; var sp = 0, size = 0; stack[sp++] = i; lab[i] = cur;
+      while (sp) { var q = stack[--sp]; size++; var qx = q % w, qy = (q - qx) / w;
+        if (qx > 0 && er[q - 1] && !lab[q - 1]) { lab[q - 1] = cur; stack[sp++] = q - 1; }
+        if (qx < w - 1 && er[q + 1] && !lab[q + 1]) { lab[q + 1] = cur; stack[sp++] = q + 1; }
+        if (qy > 0 && er[q - w] && !lab[q - w]) { lab[q - w] = cur; stack[sp++] = q - w; }
+        if (qy < h - 1 && er[q + w] && !lab[q + w]) { lab[q + w] = cur; stack[sp++] = q + w; } }
+      if (size > bestSize) { bestSize = size; bestLab = cur; }
+    }
+    var frac = bestSize / n;
+    if (!bestLab || frac < 0.06 || frac > 0.9) return null;
+    // corners: the blob's furthest points toward each corner of the photo
+    var tl = [0, 0, 1e9], tr = [0, 0, -1e9], bl = [0, 0, 1e9], br = [0, 0, -1e9], edges = [0, 0, 0, 0];
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { if (lab[y * w + x] !== bestLab) continue;
+      var a1 = x + y, a2 = x - y;
+      if (a1 < tl[2]) tl = [x, y, a1]; if (a1 > br[2]) br = [x, y, a1]; if (a2 > tr[2]) tr = [x, y, a2]; if (a2 < bl[2]) bl = [x, y, a2];
+      if (x === 1) edges[0]++; if (x === w - 2) edges[1]++; if (y === 1) edges[2]++; if (y === h - 2) edges[3]++; }
+    // Receipt runs off the photo on 3+ sides: nothing to cut away.
+    if ((edges[0] > h * 0.3) + (edges[1] > h * 0.3) + (edges[2] > w * 0.3) + (edges[3] > w * 0.3) >= 3) return null;
+    var quad = [tl, tr, br, bl].map(function (pt) { return [pt[0], pt[1]]; });
+    var qa = 0; for (i = 0; i < 4; i++) { var j = (i + 1) % 4; qa += quad[i][0] * quad[j][1] - quad[j][0] * quad[i][1]; } qa = Math.abs(qa) / 2;
+    if (qa < bestSize * 0.8) {   // not a clean four-sided shape: use the blob's box instead
+      var x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (lab[y * w + x] === bestLab) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      quad = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    }
+    // back to full size, pushed out a little (the erode shaved the edge)
+    var mx = 0, my = 0; quad.forEach(function (pt) { mx += pt[0] / 4; my += pt[1] / 4; });
+    quad = quad.map(function (pt) { var dx = pt[0] - mx, dy = pt[1] - my, d = Math.sqrt(dx * dx + dy * dy) || 1, o = 1.5;
+      return [Math.max(0, Math.min(W, (pt[0] + dx / d * o) / s)), Math.max(0, Math.min(H, (pt[1] + dy / d * o) / s))]; });
+    var dist = function (p1, p2) { return Math.sqrt(Math.pow(p1[0] - p2[0], 2) + Math.pow(p1[1] - p2[1], 2)); };
+    var ow = Math.max(dist(quad[0], quad[1]), dist(quad[3], quad[2])), oh = Math.max(dist(quad[0], quad[3]), dist(quad[1], quad[2]));
+    var os = Math.min(1, 1800 / Math.max(ow, oh)); ow = Math.round(ow * os); oh = Math.round(oh * os);
+    if (ow < 60 || oh < 60) return null;
+    // source pixels (big photos are first brought down to a size the phone handles easily)
+    var ss = Math.min(1, 2600 / Math.max(W, H)), sw = Math.round(W * ss), sh = Math.round(H * ss);
+    var sc = document.createElement('canvas'); sc.width = sw; sc.height = sh; sc.getContext('2d').drawImage(img, 0, 0, sw, sh);
+    var src = sc.getContext('2d').getImageData(0, 0, sw, sh).data;
+    var Hm = homography([[0, 0], [ow, 0], [ow, oh], [0, oh]], quad.map(function (pt) { return [pt[0] * ss, pt[1] * ss]; }));
+    var out = document.createElement('canvas'); out.width = ow; out.height = oh;
+    var oc = out.getContext('2d'), od = oc.createImageData(ow, oh), d = od.data;
+    for (y = 0; y < oh; y++) for (x = 0; x < ow; x++) {
+      var den = Hm[6] * x + Hm[7] * y + 1, fx = (Hm[0] * x + Hm[1] * y + Hm[2]) / den, fy = (Hm[3] * x + Hm[4] * y + Hm[5]) / den;
+      var ix = Math.floor(fx), iy = Math.floor(fy); if (ix < 0) ix = 0; if (iy < 0) iy = 0; if (ix > sw - 2) ix = sw - 2; if (iy > sh - 2) iy = sh - 2;
+      var ax = fx - ix, ay = fy - iy; if (ax < 0) ax = 0; if (ax > 1) ax = 1; if (ay < 0) ay = 0; if (ay > 1) ay = 1;
+      var p00 = (iy * sw + ix) * 4, p10 = p00 + 4, p01 = p00 + sw * 4, p11 = p01 + 4, o4 = (y * ow + x) * 4;
+      for (var ch = 0; ch < 3; ch++) d[o4 + ch] = (src[p00 + ch] * (1 - ax) + src[p10 + ch] * ax) * (1 - ay) + (src[p01 + ch] * (1 - ax) + src[p11 + ch] * ax) * ay;
+      d[o4 + 3] = 255;
+    }
+    // brighten the paper and darken the ink a little (like a scan)
+    var lh = new Array(256).fill(0), tot = ow * oh;
+    for (i = 0; i < tot; i++) lh[(d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0]++;
+    var acc = 0, lo = 0, hi = 255; for (k = 0; k < 256; k++) { acc += lh[k]; if (acc < tot * 0.02) lo = k; if (acc < tot * 0.9) hi = k; }
+    lo = Math.min(lo, 70); hi = Math.max(hi, 150);
+    if (hi - lo > 40) { var f = 255 / (hi - lo); for (i = 0; i < tot * 4; i++) { if ((i & 3) === 3) continue; var nv = (d[i] - lo) * f; d[i] = nv < 0 ? 0 : nv > 255 ? 255 : nv; } }
+    oc.putImageData(od, 0, 0);
+    return out;
+  } catch (e) { return null; }
+}
+// 3x3 projective map taking each point of `from` to the matching point of `to` (8 numbers, last is 1).
+function homography(from, to) {
+  var A = [], B = [];
+  for (var i = 0; i < 4; i++) { var x = from[i][0], y = from[i][1], u = to[i][0], v = to[i][1];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v); }
+  for (var c = 0; c < 8; c++) {
+    var piv = c; for (var r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    var t = A[c]; A[c] = A[piv]; A[piv] = t; var tb = B[c]; B[c] = B[piv]; B[piv] = tb;
+    for (r = 0; r < 8; r++) { if (r === c) continue; var f = A[r][c] / A[c][c]; for (var k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; }
+  }
+  return B.map(function (b, i) { return b / A[i][i]; });
+}
+
+
 // Shrink photos so they upload fast on a weak signal.
 function prepareFile(file) {
   return new Promise(function (res, rej) {
@@ -199,14 +369,18 @@ function prepareFile(file) {
     reader.onload = function () {
       var img = new Image();
       img.onload = function () {
-        var max = 1800, w = img.width, h = img.height, s = Math.min(1, max / Math.max(w, h));
-        var cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        var full = cv.toDataURL('image/jpeg', 0.8);
-        var tc = document.createElement('canvas'), ts = 104 / Math.max(w, h);
-        tc.width = Math.round(w * ts); tc.height = Math.round(h * ts);
-        tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
-        res({ mimeType: 'image/jpeg', data: full.split(',')[1], thumb: tc.toDataURL('image/jpeg', 0.6) });
+        var pack = function (srcEl) {
+          var w = srcEl.naturalWidth || srcEl.width, h = srcEl.naturalHeight || srcEl.height, s = Math.min(1, 1800 / Math.max(w, h));
+          var cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+          cv.getContext('2d').drawImage(srcEl, 0, 0, cv.width, cv.height);
+          var tc = document.createElement('canvas'), ts = 104 / Math.max(w, h);
+          tc.width = Math.round(w * ts); tc.height = Math.round(h * ts);
+          tc.getContext('2d').drawImage(srcEl, 0, 0, tc.width, tc.height);
+          return { data: cv.toDataURL('image/jpeg', 0.8).split(',')[1], thumb: tc.toDataURL('image/jpeg', 0.6) };
+        };
+        var orig = pack(img), crop = cropReceipt(img), cut = crop ? pack(crop) : null;
+        res(cut ? { mimeType: 'image/jpeg', data: cut.data, thumb: cut.thumb, orig: orig }
+                : { mimeType: 'image/jpeg', data: orig.data, thumb: orig.thumb });
       };
       img.onerror = function () { res({ mimeType: file.type || 'image/jpeg', data: reader.result.split(',')[1], thumb: '' }); };
       img.src = reader.result;
@@ -225,7 +399,7 @@ function addFiles(files) {
         var item = { clientId: uid(), company: state.company, category: state.category, note: state.note,
           tripId: t ? t.id : '', amount: lc ? Number(lc.amount).toFixed(2) : '', ocr: lc ? 'done' : 'pending',
           chargeId: lc ? lc.id : '', linked: lc ? lc.desc : '',
-          mimeType: r.mimeType, data: r.data, thumb: r.thumb, name: f.name || 'photo', status: 'waiting', error: '' };
+          mimeType: r.mimeType, data: r.data, thumb: r.thumb, orig: r.orig || null, store: '', name: f.name || 'photo', status: 'waiting', error: '' };
         state.queue.push(item); dbPut(item);
         if (lc) state.linkCharge = null;
         render();
@@ -248,6 +422,7 @@ function readTotals() {
       clearTimeout(timer);
       if (next.ocr !== 'pending') return;
       next.ocr = (r && r.amount !== '') ? 'done' : 'fail';
+      if (r && r.store && !next.store) next.store = r.store;
       if (r && r.amount !== '' && (next.amount === '' || next.amount == null)) {
         var el = document.getElementById('amt_' + next.clientId);
         if (!(el && document.activeElement === el && el.value)) next.amount = Number(r.amount).toFixed(2);
@@ -283,7 +458,7 @@ function sendAll() {
   state.sending = true; next.status = 'sending'; next.error = ''; render();
   google.script.run
     .withSuccessHandler(function () {
-      next.status = 'sent'; next.data = ''; dbDel(next.clientId); state.sending = false; render();
+      next.status = 'sent'; next.data = ''; next.orig = null; dbDel(next.clientId); state.sending = false; render();
       setTimeout(sendAll, 200);
       if (!state.queue.some(function (i) { return i.submitted && i.status !== 'sent'; })) refreshData();
     })
@@ -294,7 +469,7 @@ function sendAll() {
     })
     .uploadReceipt(DATA.token, { clientId: next.clientId, company: next.company, category: next.category,
       note: next.note, amount: cleanAmt(next.amount), tripId: next.tripId || '', chargeId: next.chargeId || '',
-      fileName: next.name, mimeType: next.mimeType, data: next.data });
+      fileName: next.name, mimeType: next.mimeType, data: next.data, store: next.store || '' });
 }
 
 function removeItem(id) {
@@ -702,9 +877,9 @@ function chargesView() {
       : c.status === 'No receipt' ? '<span class="badge no">No receipt: ' + esc(c.note) + '</span>'
       : '<span class="badge miss">Missing receipt</span>';
     h += '<div class="ch"><div class="top" ' + (c.status === 'Matched' ? 'data-chv="' + idx + '" style="cursor:pointer"' : '') + '>' +
-      '<div class="d" style="width:46px;flex:none;font-size:13px;color:#6b7280;text-align:center;line-height:1.2"><b style="display:block;font-size:17px;color:#1b1b1b">' + d.getDate() + '</b>' + MONTHS[d.getMonth()] + '</div>' +
-      '<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px">' + esc(c.desc) + '</b>' +
-      '<span style="color:#6b7280;font-size:13px">Card ••' + esc(c.last4 || '?') + (DATA.user.admin && !state.chMember ? ' · ' + esc(c.member || 'not linked') : '') + '</span><br>' + badge + '</div>' +
+      storeIcon(storeOfCharge(c)) +
+      '<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px">' + esc(storeOfCharge(c).name) + '</b>' +
+      '<span style="color:#6b7280;font-size:13px">' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ' · Card ••' + esc(c.last4 || '?') + (DATA.user.admin && !state.chMember ? ' · ' + esc(c.member || 'not linked') : '') + '</span><br>' + badge + '</div>' +
       '<div style="font-weight:700;font-size:15px;white-space:nowrap">' + money(c.amount) + '</div></div>';
     if (c.status === 'Open') h += '<div class="acts"><button class="small solid" data-chadd="' + idx + '">Add receipt</button><button class="small" data-chno="' + idx + '">No receipt</button></div>';
     else if (c.status === 'No receipt') h += '<div class="acts"><button class="small" data-chundo="' + idx + '">Undo</button></div>';
@@ -792,7 +967,8 @@ function render() {
           : (cleanAmt(i.amount) !== '' ? ' · ' + money(cleanAmt(i.amount)) : '');
         h += '<div class="item">' + (i.thumb ? '<img src="' + i.thumb + '">' : '<div class="pdf">PDF</div>') +
           '<div class="meta"><b>' + esc(coName(i.company) || 'Pick a company') + (i.category ? ' · ' + esc(i.category) : '') + '</b>' +
-          '<span class="st ' + i.status + '">' + label + '</span>' + (i.linked ? '<br><small style="color:#6b7280">For charge: ' + esc(i.linked) + '</small>' : '') + amtHtml + '</div>' +
+          (i.store ? '<small style="display:block;color:#374151">' + esc((brandOf(i.store) || { name: i.store }).name) + '</small>' : '') +
+          '<span class="st ' + i.status + '">' + label + '</span>' + (editable && i.orig ? ' <button class="undo" data-undo="' + i.clientId + '">Undo crop</button>' : '') + (i.linked ? '<br><small style="color:#6b7280">For charge: ' + esc(i.linked) + '</small>' : '') + amtHtml + '</div>' +
           (editable ? '<button class="x" data-del="' + i.clientId + '">×</button>' : '') + '</div>';
       });
       h += '</div>';
@@ -843,8 +1019,10 @@ function render() {
     var rowHtml = function (r, idx, showCo) {
       var d = new Date(r.t);
       var sub = [r.category, r.trip ? 'Trip: ' + r.trip : '', r.note, DATA.user.admin && !state.histMember ? r.name : ''].filter(String).join(' · ');
-      return '<div class="hrow" data-h="' + idx + '"><div class="d"><b>' + d.getDate() + '</b>' + MONTHS[d.getMonth()] + '</div>' +
-        '<div class="m"><b>' + esc(showCo ? r.company : (sub || r.company)) + '</b><span>' + esc(showCo ? sub : '') + '</span></div>' +
+      var st = storeOf(r), when = MONTHS[d.getMonth()] + ' ' + d.getDate();
+      var line2 = [when, showCo ? r.company : ''].concat(sub ? [sub] : []).filter(String).join(' · ');
+      return '<div class="hrow" data-h="' + idx + '">' + storeIcon(st, r.company) +
+        '<div class="m"><b>' + esc(st ? st.name : (showCo ? r.company : (sub || r.company))) + '</b><small>' + esc(st ? line2 : [when, showCo ? sub : ''].filter(String).join(' · ')) + '</small></div>' +
         '<div class="a' + (r.amount === '' ? ' none' : '') + '">' + (r.amount === '' ? '—' : money(r.amount)) + '</div></div>';
     };
     if (!state.histGroup) {
@@ -901,6 +1079,10 @@ function render() {
     };
     app.querySelectorAll('[data-cat]').forEach(function (el) { el.onclick = function () { var c = el.getAttribute('data-cat'); state.category = state.category === c ? '' : c; retagWaiting(); render(); }; });
     app.querySelectorAll('[data-del]').forEach(function (el) { el.onclick = function () { removeItem(el.getAttribute('data-del')); }; });
+    app.querySelectorAll('[data-undo]').forEach(function (el) { el.onclick = function () {
+      var it = state.queue.filter(function (x) { return x.clientId === el.getAttribute('data-undo'); })[0];
+      if (it && it.orig) { it.data = it.orig.data; it.thumb = it.orig.thumb; it.orig = null; dbPut(it); render(); }
+    }; });
     app.querySelectorAll('[data-amt]').forEach(function (el) {
       el.oninput = function () {
         var id = el.getAttribute('data-amt');
@@ -975,7 +1157,7 @@ function render() {
       el.onclick = function () {
         var r = list[Number(el.getAttribute('data-h'))]; if (!r || !r.fileId) return;
         var d = new Date(r.t);
-        openViewer(r.fileId, r.company + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (r.amount !== '' ? ' · ' + money(r.amount) : ''), true, r.amount);
+        openViewer(r.fileId, ((storeOf(r) || {}).name || r.company) + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (r.amount !== '' ? ' · ' + money(r.amount) : ''), true, r.amount);
       };
     });
     document.getElementById('refreshBtn').onclick = refreshNow;

@@ -254,11 +254,28 @@ function storeOf(r) {
   return null;
 }
 function storeOfCharge(c) { return brandOf(c.desc) || { name: cleanDesc(c.desc) || c.desc }; }
+// Logo sources, tried in turn: a sharp one wins; a tiny one is used only if nothing better turns up.
+var ICON_OK = {};
+window.icoNext = function (img, ok) {
+  var w = ok ? img.naturalWidth : 0;
+  if (w >= 24) { ICON_OK[img.getAttribute('data-d')] = img.src; return; }
+  if (w && !img.getAttribute('data-small')) img.setAttribute('data-small', img.src);
+  var list = (img.getAttribute('data-alt') || '').split('|').filter(String);
+  if (list.length) { img.setAttribute('data-alt', list.slice(1).join('|')); img.src = list[0]; return; }
+  var small = img.getAttribute('data-small');
+  if (small && img.getAttribute('data-done') !== '1') { img.setAttribute('data-done', '1'); ICON_OK[img.getAttribute('data-d')] = small; if (img.src !== small) img.src = small; return; }
+  if (!small) img.remove();
+};
 var ICON_COLORS = ['#1e6bd6', '#0f8a5f', '#c2410c', '#7c3aed', '#b91c1c', '#0e7490', '#a16207', '#be185d'];
 function storeIcon(st, label) {
   var name = (st && st.name) || label || '?';
   var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  var img = st && st.domain ? '<img src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(st.domain) + '&sz=64" alt="" loading="lazy" onerror="this.remove()" onload="if(this.naturalWidth<24)this.remove()">' : '';
+  var img = '';
+  if (st && st.domain) {
+    var d = encodeURIComponent(st.domain), srcs = ICON_OK[st.domain] ? [ICON_OK[st.domain]] :
+      ['https://www.google.com/s2/favicons?domain=' + d + '&sz=64', 'https://icon.horse/icon/' + d, 'https://icons.duckduckgo.com/ip3/' + d + '.ico'];
+    img = '<img src="' + srcs[0] + '" data-d="' + esc(st.domain) + '" data-alt="' + esc(srcs.slice(1).join('|')) + '" alt="" loading="lazy" onload="icoNext(this,1)" onerror="icoNext(this,0)">';
+  }
   return '<span class="sico" style="background:' + ICON_COLORS[h % ICON_COLORS.length] + '"><i>' + esc(name.replace(/^the\s+/i, '').charAt(0).toUpperCase()) + '</i>' + img + '</span>';
 }
 

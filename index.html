@@ -1204,7 +1204,7 @@ function render() {
     if ((rb = document.getElementById('rvSave'))) rb.onclick = saveReview;
     if ((rb = document.getElementById('rvMore'))) rb.onclick = function () { sc.click(); };
     if ((rb = document.getElementById('rvCancel'))) rb.onclick = function () { if (window.confirm('Throw away the charges read from your photo?')) { state.review = null; render(); } };
-    var cf = document.getElementById('chFilter'); cf.onchange = function () { state.chFilter = cf.value; render(); };
+    var cf = document.getElementById('chFilter'); cf.onchange = function () { state.chFilter = cf.value; lsSet('chFilter', cf.value); cf.blur(); render(); };
     var cm = document.getElementById('chMember'); if (cm) cm.onchange = function () { state.chMember = cm.value; lsSet('chMember', cm.value); cm.blur(); render(); };
     app.querySelectorAll('[data-chadd]').forEach(function (el) { el.onclick = function () { addReceiptFor(chs[Number(el.getAttribute('data-chadd'))]); }; });
     app.querySelectorAll('[data-chno]').forEach(function (el) { el.onclick = function () { markNoReceipt(chs[Number(el.getAttribute('data-chno'))].id); }; });
@@ -1252,6 +1252,7 @@ function render() {
 
 state.company = lsGet('company', '') || (DATA.user && DATA.user.defaultCompany) || null;
 if (DATA.user && DATA.user.admin) { state.histMember = lsGet('histMember', ''); state.chMember = lsGet('chMember', ''); }
+state.chFilter = lsGet('chFilter', 'missing') || 'missing';   // Reconcile opens on the last choice
 // Show the last data we had right away (saved on this phone), then refresh it from the server.
 try { var cachedApp = localStorage.getItem(KEY + 'app_' + DATA.token); if (cachedApp && !DATA.app) DATA.app = JSON.parse(cachedApp); } catch (e) {}
 state.histFrom = lsGet('histFrom', ''); state.histTo = lsGet('histTo', ''); state.histGroup = lsGet('histGroup', '') === '1';

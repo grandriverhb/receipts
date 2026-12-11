@@ -979,6 +979,24 @@ function tripBox() {
     '<button class="small" id="tripNew">+ Start a trip</button></div></div>';
 }
 
+// Once per new statement: tell the person and offer to open Reconcile.
+function checkNewStatement() {
+  var s = DATA.app && DATA.app.lastStatement;
+  if (!s || !s.t || state.stmtAsking || state.review || state.uploading || document.getElementById('vbody')) return;
+  var seen = Number(lsGet('stmtSeen', '0')) || 0;
+  if (!seen) { lsSet('stmtSeen', String(s.t)); return; }   // first time on this phone: start counting from now
+  if (s.t <= seen) return;
+  lsSet('stmtSeen', String(s.t));
+  state.stmtAsking = true;
+  setTimeout(function () {
+    state.stmtAsking = false;
+    var msg = 'A new card statement has been uploaded' +
+      (s.count ? ' with ' + s.count + ' charge' + (s.count === 1 ? '' : 's') + (DATA.user.admin ? '' : ' for you') : '') + '.' +
+      (s.open ? '\n\n' + s.open + (s.open === 1 ? ' still needs' : ' still need') + ' a receipt.' : '') +
+      '\n\nGo to Reconcile now?';
+    if (window.confirm(msg)) { state.view = 'charges'; state.chFilter = 'missing'; render(); window.scrollTo(0, 0); }
+  }, 400);
+}
 function render() {
   if (!DATA.user) {
     app.innerHTML = '<header>' + logoImg() + '<div><h1>GRHB Receipts</h1></div></header><div class="center"><p><b>This link isn’t set up.</b></p><p>Ask Hank for your personal receipts link.</p></div>';
@@ -1124,6 +1142,7 @@ function render() {
     h += '</main><footer><button class="big alt" id="refreshBtn"' + (state.refreshing ? ' disabled' : '') + '>' + (state.refreshing ? 'Refreshing\u2026' : 'Refresh') + '</button><p class="msg" id="msg"></p></footer>';
   }
   app.innerHTML = h;
+  checkNewStatement();
 
   // ---- wire up ----
   document.getElementById('tabSend').onclick = function () { state.view = 'send'; render(); };

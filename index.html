@@ -209,7 +209,7 @@ var BRANDS = [
   [/CHICK[\s\-]?FIL[\s\-]?A/i, 'Chick-fil-A', 'chick-fil-a.com'], [/CULVER'?S/i, "Culver's", 'culvers.com'], [/ARBY'?S/i, "Arby's", 'arbys.com'],
   [/SONIC DRIVE|SONIC #/i, 'Sonic', 'sonicdrivein.com'], [/DAIRY QUEEN/i, 'Dairy Queen', 'dairyqueen.com'], [/PIZZA HUT/i, 'Pizza Hut', 'pizzahut.com'],
   [/DOMINO'?S/i, "Domino's", 'dominos.com'], [/HARDEE'?S/i, "Hardee's", 'hardees.com'], [/CHURCH'?S/i, "Church's Chicken", 'churchs.com'],
-  [/STARBUCKS/i, 'Starbucks', 'starbucks.com'], [/DOLLAR GENERAL/i, 'Dollar General', 'dollargeneral.com'], [/WALGREENS/i, 'Walgreens', 'walgreens.com'],
+  [/STARBUCKS/i, 'Starbucks', 'starbucks.com'], [/CARIBOU/i, 'Caribou Coffee', 'cariboucoffee.com'], [/DOLLAR GENERAL/i, 'Dollar General', 'dollargeneral.com'], [/WALGREENS/i, 'Walgreens', 'walgreens.com'],
   [/\bCVS\b/i, 'CVS', 'cvs.com'], [/\bTARGET\b/i, 'Target', 'target.com'], [/BEST BUY/i, 'Best Buy', 'bestbuy.com'], [/STAPLES/i, 'Staples', 'staples.com'],
   [/SCHEELS/i, 'Scheels', 'scheels.com'], [/CABELA'?S/i, "Cabela's", 'cabelas.com'], [/BASS PRO/i, 'Bass Pro Shops', 'basspro.com'],
   [/RURAL KING/i, 'Rural King', 'ruralking.com'], [/FLEET FARM/i, 'Fleet Farm', 'fleetfarm.com'], [/ATWOODS/i, 'Atwoods', 'atwoods.com'],
@@ -1039,8 +1039,8 @@ function render() {
       var sub = [r.category, r.trip ? 'Trip: ' + r.trip : '', r.note, DATA.user.admin && !state.histMember ? r.name : ''].filter(String).join(' · ');
       var st = storeOf(r), when = MONTHS[d.getMonth()] + ' ' + d.getDate();
       var line2 = [when, showCo ? r.company : ''].concat(sub ? [sub] : []).filter(String).join(' · ');
-      return '<div class="hrow" data-h="' + idx + '">' + storeIcon(st, r.company) +
-        '<div class="m"><b>' + esc(st ? st.name : (showCo ? r.company : (sub || r.company))) + '</b><small>' + esc(st ? line2 : [when, showCo ? sub : ''].filter(String).join(' · ')) + '</small></div>' +
+      return '<div class="hrow" data-h="' + idx + '">' + storeIcon(st, r.category || 'Receipt') +
+        '<div class="m"><b>' + esc(st ? st.name : (r.category || 'Receipt')) + '</b><small>' + esc(line2) + '</small></div>' +
         '<div class="a' + (r.amount === '' ? ' none' : '') + '">' + (r.amount === '' ? '—' : money(r.amount)) + '</div></div>';
     };
     if (!state.histGroup) {

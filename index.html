@@ -606,23 +606,40 @@ function wantedFrom() {
   if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; return tr ? tr.started - 86400000 : 0; }
   return 0;   // everything
 }
-function ensureOlder() {
-  if (!DATA.app || !DATA.app.recentFrom || !DATA.token) return;
-  var from = wantedFrom(), to = DATA.app.recentFrom;
-  if (from >= to) return;
-  var have = state.older;
-  if (have && have.from <= from && have.to >= to && !have.error) return;   // already loaded (or loading)
-  var key = from + ':' + to;
-  state.older = { key: key, from: from, to: to, loading: true, history: (have && have.history) || [], charges: (have && have.charges) || [] };
+// state.older holds receipts from `from` up to where the 90 days start, loaded a piece at a time.
+function loadedFrom() {
+  if (state.older && DATA.app && state.older.recentFrom !== DATA.app.recentFrom) state.older = null;   // a new day: start over
+  return state.older ? state.older.from : ((DATA.app && DATA.app.recentFrom) || 0);
+}
+function canLoadMore() { return state.older ? !!state.older.more : !!(DATA.app && DATA.app.hasOlder); }
+function fetchOlder(from) {
+  var to = loadedFrom();
+  if (!DATA.app || !DATA.app.recentFrom || !DATA.token || from >= to || (state.older && state.older.loading)) return;
+  var o = state.older || { from: to, history: [], charges: [], more: !!DATA.app.hasOlder, recentFrom: DATA.app.recentFrom };
+  o.loading = true; o.error = ''; o.pending = from; state.older = o;
+  render();
   google.script.run.withSuccessHandler(function (d) {
-    if (!state.older || state.older.key !== key) return;
-    state.older.loading = false; state.older.history = d.history || []; state.older.charges = d.charges || [];
+    if (state.older !== o || o.pending !== from) return;
+    o.loading = false; o.from = from; o.more = !!d.more;
+    o.history = o.history.concat(d.history || []); o.charges = o.charges.concat(d.charges || []);
     render();
   }).withFailureHandler(function (e) {
-    if (!state.older || state.older.key !== key) return;
-    state.older.loading = false; state.older.error = (e && e.message) || 'Could not load older receipts.';
+    if (state.older !== o) return;
+    o.loading = false; o.error = (e && e.message) || 'Could not load older receipts.';
     render();
   }).getHistory(DATA.token, from, to);
+}
+// A set date range loads by itself. "Everything" (or a range with no start date) asks first, 30 days at a time.
+function openEnded() { return state.histFilter === 'all' || (state.histFilter === 'range' && !histRange().from); }
+function ensureOlder() {
+  if (!DATA.app || !DATA.app.recentFrom || openEnded()) return;
+  var w = wantedFrom();
+  if (w && w < loadedFrom()) fetchOlder(w);
+}
+function moreDays() {
+  if (!canLoadMore() || (state.older && state.older.loading)) return;
+  if (!window.confirm('Are you sure you want to download an additional 30 days of receipts?')) return;
+  fetchOlder(loadedFrom() - 30 * 86400000);
 }
 function filteredHistory() {
   var h = (DATA.app && DATA.app.history) || [];
@@ -1071,7 +1088,7 @@ function render() {
     if (state.older && state.older.loading) h += '<div class="hint" style="margin:8px 0 0">Loading older receipts…</div>';
     else if (state.older && state.older.error) h += '<div class="hint" style="margin:8px 0 0;color:#c62828">' + esc(state.older.error) + '</div>';
     if (state.histLoading || !DATA.app) h += '<div class="center">Loading…</div>';
-    else if (!rows.length) h += '<div class="center">No receipts here yet.</div>';
+    else if (!rows.length && !(openEnded() && canLoadMore())) h += '<div class="center">No receipts here yet.</div>';
     var rowHtml = function (r, idx, showCo) {
       var d = new Date(r.t);
       var sub = [r.category, r.trip ? 'Trip: ' + r.trip : '', r.note, DATA.user.admin && !state.histMember ? r.name : ''].filter(String).join(' · ');
@@ -1097,6 +1114,11 @@ function render() {
         h += '<div class="cohead"><span>' + esc(co) + '<small>' + g.list.length + ' receipt' + (g.list.length === 1 ? '' : 's') + (g.missing ? ' · ' + g.missing + ' without an amount' : '') + '</small></span><b>' + money(g.total) + '</b></div>';
         g.list.forEach(function (idx) { h += rowHtml(rows[idx], idx, false); });
       });
+    }
+    if (openEnded() && DATA.app && DATA.app.recentFrom) {
+      var lf = new Date(loadedFrom());
+      h += '<div style="text-align:center;margin:14px 0 0"><p class="hint" style="margin:0 0 8px">Showing receipts since ' + MONTHS[lf.getMonth()] + ' ' + lf.getDate() + ', ' + lf.getFullYear() + '</p>' +
+        (canLoadMore() ? '<button class="small" id="hMore"' + (state.older && state.older.loading ? ' disabled' : '') + '>' + (state.older && state.older.loading ? 'Loading\u2026' : 'Load 30 more days') + '</button>' : '<p class="hint" style="margin:0">That\u2019s everything.</p>') + '</div>';
     }
     h += '<p class="hint" style="margin:18px 0 6px;text-align:center">Your email for forwarded receipts: <b>' + esc((DATA.user && DATA.user.email) || 'not set') + '</b> · <a href="#" id="emailChange">' + (DATA.user && DATA.user.email ? 'Change' : 'Add') + '</a></p>';
     h += '</main><footer><button class="big alt" id="refreshBtn"' + (state.refreshing ? ' disabled' : '') + '>' + (state.refreshing ? 'Refreshing\u2026' : 'Refresh') + '</button><p class="msg" id="msg"></p></footer>';
@@ -1201,7 +1223,9 @@ function render() {
       state.histFilter = hf.value;
       if (hf.value === 'range' && !state.histFrom && !state.histTo) { var n = new Date(); state.histTo = ymd(n); state.histFrom = ymd(new Date(n.getFullYear(), n.getMonth() - 1, n.getDate() + 1)); }
       render();
+      if (hf.value === 'all' && !state.older && canLoadMore()) setTimeout(moreDays, 50);   // ask right away the first time
     };
+    var hMore = document.getElementById('hMore'); if (hMore) hMore.onclick = moreDays;
     var hFrom = document.getElementById('hFrom'); if (hFrom) hFrom.onchange = function () { state.histFrom = hFrom.value; lsSet('histFrom', state.histFrom); render(); };
     var hTo = document.getElementById('hTo'); if (hTo) hTo.onchange = function () { state.histTo = hTo.value; lsSet('histTo', state.histTo); render(); };
     document.getElementById('hByDate').onclick = function () { state.histGroup = false; lsSet('histGroup', ''); render(); };

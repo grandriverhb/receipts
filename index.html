@@ -107,7 +107,7 @@ function apiCall(fn, args) {
 }
 var API_FNS = ['getAppData', 'readTotal', 'uploadReceipt', 'startTrip', 'endTrip', 'getReceiptImage', 'markCharge',
   'uploadStatement', 'previewStatement', 'saveStatementCharges', 'deleteReceipt', 'updateReceiptAmount',
-  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf'];
+  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf', 'getHistory'];
 // Same calls as inside Google: google.script.run.withSuccessHandler(..).withFailureHandler(..).fn(args)
 window.google = { script: { get run() {
   var ok = function () {}, bad = function () {}, o = {
@@ -239,10 +239,13 @@ function cleanDesc(desc) {
   if (s === s.toUpperCase()) s = s.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/'S\b/g, "'s");
   return s;
 }
-var chargeByFile_ = null, chargeByFileSrc_ = null;
+var chargeByFile_ = null, chargeByFileSrc_ = null, chargeByFileOld_ = null;
 function chargeForFile(fileId) {
-  var cs = (DATA.app && DATA.app.charges) || [];
-  if (chargeByFileSrc_ !== cs) { chargeByFile_ = {}; chargeByFileSrc_ = cs; cs.forEach(function (c) { if (c.fileId) chargeByFile_[c.fileId] = c; }); }
+  var cs = (DATA.app && DATA.app.charges) || [], old = (state.older && state.older.charges) || [];
+  if (chargeByFileSrc_ !== cs || chargeByFileOld_ !== old) {
+    chargeByFile_ = {}; chargeByFileSrc_ = cs; chargeByFileOld_ = old;
+    old.concat(cs).forEach(function (c) { if (c.fileId) chargeByFile_[c.fileId] = c; });
+  }
   return fileId ? chargeByFile_[fileId] : null;
 }
 // Store for a receipt in the Receipts list: read off the receipt, else from the card charge it matched.
@@ -593,8 +596,40 @@ function histRange() {
   return { from: f ? f.getTime() : 0, to: t ? t.getTime() + 86400000 : 0 };
 }
 function fmtYmd(s) { var d = parseYmd(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : ''; }
+// The phone keeps the last 90 days (DATA.app.recentFrom on). Older dates are fetched when a filter reaches back.
+function wantedFrom() {
+  var f = state.histFilter, now = new Date();
+  if (f === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  if (f === 'lastmonth') return new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
+  if (f === 'year') return new Date(now.getFullYear(), 0, 1).getTime();
+  if (f === 'range') return histRange().from || 0;
+  if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; return tr ? tr.started - 86400000 : 0; }
+  return 0;   // everything
+}
+function ensureOlder() {
+  if (!DATA.app || !DATA.app.recentFrom || !DATA.token) return;
+  var from = wantedFrom(), to = DATA.app.recentFrom;
+  if (from >= to) return;
+  var have = state.older;
+  if (have && have.from <= from && have.to >= to && !have.error) return;   // already loaded (or loading)
+  var key = from + ':' + to;
+  state.older = { key: key, from: from, to: to, loading: true, history: (have && have.history) || [], charges: (have && have.charges) || [] };
+  google.script.run.withSuccessHandler(function (d) {
+    if (!state.older || state.older.key !== key) return;
+    state.older.loading = false; state.older.history = d.history || []; state.older.charges = d.charges || [];
+    render();
+  }).withFailureHandler(function (e) {
+    if (!state.older || state.older.key !== key) return;
+    state.older.loading = false; state.older.error = (e && e.message) || 'Could not load older receipts.';
+    render();
+  }).getHistory(DATA.token, from, to);
+}
 function filteredHistory() {
   var h = (DATA.app && DATA.app.history) || [];
+  if (state.older && state.older.history.length) {
+    var seen = {}; h.forEach(function (r) { seen[r.fileId + '|' + r.t] = 1; });
+    h = h.concat(state.older.history.filter(function (r) { return !seen[r.fileId + '|' + r.t]; }));
+  }
   var now = new Date(), y = now.getFullYear(), mo = now.getMonth();
   var f = state.histFilter;
   return h.filter(function (r) {
@@ -1026,12 +1061,15 @@ function render() {
     h += '<div class="row" style="margin-top:8px"><button class="small' + (state.histGroup ? '' : ' solid') + '" id="hByDate">By date</button>' +
       '<button class="small' + (state.histGroup ? ' solid' : '') + '" id="hByCo">By company</button>' +
       '<button class="small" id="hPrint" style="margin-left:auto"' + (state.printBusy ? ' disabled' : '') + '>' + (state.printBusy ? 'Making PDF…' : '🖨 Print / PDF') + '</button></div>';
+    ensureOlder();
     var rows = filteredHistory();
     var total = 0, missing = 0;
     rows.forEach(function (r) { if (r.amount === '' || r.amount == null) missing++; else total += Number(r.amount); });
     if (state.histFilter === 'range' && (state.histFrom || state.histTo)) h += '<div class="hint" style="margin:10px 0 0">' + esc(fmtYmd(state.histFrom) || 'Start') + ' – ' + esc(fmtYmd(state.histTo) || 'today') + '</div>';
     h += '<div class="sum"><span>' + rows.length + ' receipt' + (rows.length === 1 ? '' : 's') +
       (missing ? '<br><small style="color:#888">' + missing + ' without an amount</small>' : '') + '</span><b>' + money(total) + '</b></div>';
+    if (state.older && state.older.loading) h += '<div class="hint" style="margin:8px 0 0">Loading older receipts…</div>';
+    else if (state.older && state.older.error) h += '<div class="hint" style="margin:8px 0 0;color:#c62828">' + esc(state.older.error) + '</div>';
     if (state.histLoading || !DATA.app) h += '<div class="center">Loading…</div>';
     else if (!rows.length) h += '<div class="center">No receipts here yet.</div>';
     var rowHtml = function (r, idx, showCo) {

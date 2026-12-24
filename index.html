@@ -85,7 +85,8 @@
   .who { font-size:13px; color:#444; margin:8px 0 0; line-height:1.6; }
   .linkbar { margin-top:6px; border:1.5px solid var(--blue); background:var(--light); border-radius:12px; padding:10px 12px; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .viewer { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:20; display:flex; flex-direction:column; }
-  .viewer .top { display:flex; justify-content:space-between; align-items:center; color:#fff; padding:12px 16px; font-size:15px; }
+  .viewer .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; color:#fff; padding:12px 16px; font-size:15px; }
+  .viewer .top .acts { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
   .viewer .top button { background:#fff; color:#111; border:none; border-radius:8px; padding:8px 14px; font-size:15px; font-weight:600; }
   .viewer .body { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:8px; color:#fff; }
   .viewer img { max-width:100%; height:auto; background:#fff; }
@@ -107,7 +108,7 @@ function apiCall(fn, args) {
 }
 var API_FNS = ['getAppData', 'readTotal', 'uploadReceipt', 'startTrip', 'endTrip', 'getReceiptImage', 'markCharge',
   'uploadStatement', 'previewStatement', 'saveStatementCharges', 'deleteReceipt', 'updateReceiptAmount',
-  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf', 'getHistory'];
+  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf', 'getHistory', 'updateReceiptStore'];
 // Same calls as inside Google: google.script.run.withSuccessHandler(..).withFailureHandler(..).fn(args)
 window.google = { script: { get run() {
   var ok = function () {}, bad = function () {}, o = {
@@ -661,10 +662,10 @@ function filteredHistory() {
   });
 }
 
-function openViewer(fileId, title, canDelete, amount) {
+function openViewer(fileId, title, canDelete, amount, vendor) {
   var v = document.getElementById('viewer');
-  v.innerHTML = '<div class="viewer"><div class="top"><span>' + esc(title) + '</span><span style="white-space:nowrap">' +
-    (canDelete ? '<button id="vamt" style="margin-right:8px">Edit $</button><button id="vdel" style="background:#c62828;color:#fff;margin-right:8px">Delete</button>' : '') +
+  v.innerHTML = '<div class="viewer"><div class="top"><span>' + esc(title) + '</span><span class="acts">' +
+    (canDelete ? '<button id="vstore">Edit vendor</button><button id="vamt">Edit $</button><button id="vdel" style="background:#c62828;color:#fff">Delete</button>' : '') +
     '<button id="vclose">Close</button></span></div>' +
     '<div class="body" id="vbody">Loading…</div></div>';
   document.getElementById('vclose').onclick = function () { v.innerHTML = ''; };
@@ -680,6 +681,23 @@ function openViewer(fileId, title, canDelete, amount) {
       .withSuccessHandler(function (d) { DATA.app = d; v.innerHTML = ''; render(); var mm = document.getElementById('msg'); if (mm) mm.textContent = 'Amount changed to ' + money(Number(val)) + '.'; })
       .withFailureHandler(function (e) { ea.disabled = false; ea.textContent = 'Edit $'; alert((e && e.message) || 'Could not save it.'); })
       .updateReceiptAmount(DATA.token, fileId, Number(val));
+  };
+  var es = document.getElementById('vstore');
+  if (es) es.onclick = function () {
+    var val = prompt('Store or vendor name for this receipt:', vendor || '');
+    if (val === null) return;
+    val = String(val).replace(/\s+/g, ' ').trim();
+    if (!val) { alert('Type the store or vendor name.'); return; }
+    es.disabled = true; es.textContent = 'Saving…';
+    google.script.run
+      .withSuccessHandler(function (d) {
+        DATA.app = d;
+        if (state.older) state.older.history.forEach(function (x) { if (x.fileId === fileId) x.store = val; });
+        v.innerHTML = ''; render();
+        var mm = document.getElementById('msg'); if (mm) mm.textContent = 'Vendor changed to ' + val + '.';
+      })
+      .withFailureHandler(function (e) { es.disabled = false; es.textContent = 'Edit vendor'; alert((e && e.message) || 'Could not save it.'); })
+      .updateReceiptStore(DATA.token, fileId, val);
   };
   var del = document.getElementById('vdel');
   if (del) del.onclick = function () {
@@ -1256,7 +1274,8 @@ function render() {
       el.onclick = function () {
         var r = list[Number(el.getAttribute('data-h'))]; if (!r || !r.fileId) return;
         var d = new Date(r.t);
-        openViewer(r.fileId, ((storeOf(r) || {}).name || r.company) + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (r.amount !== '' ? ' · ' + money(r.amount) : ''), true, r.amount);
+        var vn = (storeOf(r) || {}).name || '';
+        openViewer(r.fileId, (vn || r.category || 'Receipt') + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (r.amount !== '' ? ' · ' + money(r.amount) : ''), true, r.amount, vn);
       };
     });
     document.getElementById('refreshBtn').onclick = refreshNow;

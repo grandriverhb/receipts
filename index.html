@@ -114,7 +114,7 @@ function apiCall(fn, args) {
 }
 var API_FNS = ['getAppData', 'readTotal', 'uploadReceipt', 'startTrip', 'endTrip', 'getReceiptImage', 'markCharge',
   'uploadStatement', 'previewStatement', 'saveStatementCharges', 'deleteReceipt', 'updateReceiptAmount',
-  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf', 'getHistory', 'updateReceiptStore', 'updateReceiptCategory', 'setReceiptTrip'];
+  'setMyCompanies', 'setMyEmail', 'emailReceiptsPdf', 'getHistory', 'updateReceiptStore', 'updateReceiptCategory', 'setReceiptTrip', 'joinTrip', 'leaveTrip'];
 // Same calls as inside Google: google.script.run.withSuccessHandler(..).withFailureHandler(..).fn(args)
 window.google = { script: { get run() {
   var ok = function () {}, bad = function () {}, o = {
@@ -192,6 +192,11 @@ function dbAll() {
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+// A trip is dated by its first receipt; the year shows when it isn't this year.
+function tripDate(t) {
+  var d = new Date(t.first || t.started || Date.now());
+  return MONTHS[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '');
+}
 // Each company has its own list of what-for choices.
 function catsFor(code) { return (DATA.categoriesByCo && DATA.categoriesByCo[code]) || DATA.categories; }
 function coCodeOf(name) {
@@ -617,7 +622,7 @@ function wantedFrom() {
   if (f === 'lastmonth') return new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
   if (f === 'year') return new Date(now.getFullYear(), 0, 1).getTime();
   if (f === 'range') return histRange().from || 0;
-  if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; return tr ? tr.started - 86400000 : 0; }
+  if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; return tr ? Math.min(tr.first || tr.started, tr.started) - 86400000 : 0; }
   return 0;   // everything
 }
 // state.older holds receipts from `from` up to where the 90 days start, loaded a piece at a time.
@@ -718,12 +723,13 @@ function openViewer(fileId, title, canDelete, amount, vendor, category, company,
   if (et) et.onclick = function () {
     if (tp.style.display !== 'none') { tp.style.display = 'none'; return; }
     document.getElementById('vcats').style.display = 'none';
-    var trips = ((DATA.app && DATA.app.trips) || []).slice(0, 15);
+    var trips = ((DATA.app && DATA.app.trips) || []).concat((DATA.app && DATA.app.otherTrips) || [])
+      .sort(function (a, b) { return (b.status === 'Open') - (a.status === 'Open') || b.started - a.started; }).slice(0, 20);
     tp.innerHTML = '<div class="lbl">Put this receipt on a trip</div>' +
       trips.map(function (t) {
         var d = new Date(t.started);
         return '<button data-vt="' + esc(t.id) + '"' + (t.id === tripId ? ' class="on"' : '') + '>' + esc(t.name) +
-          ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (t.status === 'Open' ? ' · on now' : '') + '</button>';
+          ' · ' + tripDate(t) + (t.member !== DATA.user.name ? ' · ' + esc(t.member) : '') + (t.status === 'Open' ? ' · on now' : '') + '</button>';
       }).join('') +
       '<div class="newtrip"><input type="text" id="vtname" maxlength="50" placeholder="New trip name, e.g. Denver show"><button id="vtnew">Add</button></div>' +
       (tripId ? '<button id="vtoff" style="background:#c62828;color:#fff">Take off trip</button>' : '');
@@ -1063,18 +1069,51 @@ function tripBox() {
   if (!DATA.app) return '<div class="trip"><span style="color:#888">Loading your trips…</span></div>';
   var t = openTrip();
   if (t) {
+    var starter = t.member === DATA.user.name;
+    var with_ = [t.member].concat(t.riders || []).filter(function (n) { return n !== DATA.user.name; });
     return '<div class="trip on"><div class="line"><div><b>On a trip: ' + esc(t.name) + '</b><br>' +
+      (with_.length ? '<span style="color:#666">With ' + esc(with_.join(', ')) + '</span><br>' : '') +
       t.count + ' receipt' + (t.count === 1 ? '' : 's') + ', ' + money(t.total) + ' so far</div>' +
-      '<button class="small" id="endTrip"' + (state.tripBusy ? ' disabled' : '') + '>' + (state.tripBusy ? '…' : 'End trip') + '</button></div></div>';
+      (starter || DATA.user.admin
+        ? '<button class="small" id="endTrip"' + (state.tripBusy ? ' disabled' : '') + '>' + (state.tripBusy ? '…' : 'End trip') + '</button>'
+        : '<button class="small" id="leaveTrip"' + (state.tripBusy ? ' disabled' : '') + '>' + (state.tripBusy ? '…' : 'Leave trip') + '</button>') +
+      '</div></div>';
   }
   if (state.tripForm) {
-    return '<div class="trip"><div style="margin-bottom:8px"><b>Start a trip</b><br><span style="color:#666">Receipts you send while the trip is on are kept together, with a total.</span></div>' +
+    return '<div class="trip"><div style="margin-bottom:8px"><b>Start a trip</b><br><span style="color:#666">Receipts you send while the trip is on are kept together, with a total. Others traveling with you can join it.</span></div>' +
       '<input type="text" id="tripName" placeholder="Trip name, e.g. Sioux Falls parts run" maxlength="50">' +
       '<div class="row" style="margin-top:8px"><button class="small solid" id="tripGo"' + (state.tripBusy ? ' disabled' : '') + '>' + (state.tripBusy ? 'Starting…' : 'Start trip') + '</button>' +
       '<button class="small" id="tripCancel">Cancel</button></div></div>';
   }
-  return '<div class="trip"><div class="line"><span style="color:#555">Traveling? Keep a trip’s receipts together.</span>' +
-    '<button class="small" id="tripNew">+ Start a trip</button></div></div>';
+  var running = (DATA.app.otherTrips || []).concat(DATA.app.trips || []).filter(function (x) { return x.status === 'Open'; });
+  var h = '<div class="trip"><div class="line"><span style="color:#555">Traveling? Keep a trip’s receipts together.</span>' +
+    '<button class="small" id="tripNew">+ Start a trip</button></div>';
+  if (running.length) {
+    h += '<div style="margin-top:10px;color:#555">Or join a trip that’s going now:</div><div class="row" style="margin-top:6px;flex-wrap:wrap">' +
+      running.map(function (x) {
+        return '<button class="small" data-join="' + esc(x.id) + '"' + (state.tripBusy ? ' disabled' : '') + '>' + esc(x.name) + ' <span style="color:#888">(' + esc(x.member) + ' · ' + tripDate(x) + ')</span></button>';
+      }).join('') + '</div>';
+  }
+  return h + '</div>';
+}
+function joinTrip(id) {
+  state.tripBusy = true; render();
+  google.script.run
+    .withSuccessHandler(function (d) { DATA.app = d; state.tripBusy = false; retagWaiting(); render(); var t = openTrip(); flash(t ? 'You joined "' + t.name + '". Receipts you send now go on this trip.' : 'Joined.'); })
+    .withFailureHandler(function (e) { state.tripBusy = false; render(); flash((e && e.message) || 'Could not join the trip.'); })
+    .joinTrip(DATA.token, id);
+}
+function leaveTrip() {
+  var t = openTrip(); if (!t) return;
+  if (state.queue.some(function (i) { return i.status !== 'sent' && i.tripId === t.id; })) {
+    flash('Send the waiting receipts first, then leave the trip.'); return;
+  }
+  if (!window.confirm('Leave the trip "' + t.name + '"? What you already sent stays on it.')) return;
+  state.tripBusy = true; render();
+  google.script.run
+    .withSuccessHandler(function (d) { DATA.app = d; state.tripBusy = false; retagWaiting(); render(); flash('You left the trip. New receipts won’t go on it.'); })
+    .withFailureHandler(function (e) { state.tripBusy = false; render(); flash((e && e.message) || 'Could not leave the trip.'); })
+    .leaveTrip(DATA.token, t.id);
 }
 
 // Once per new statement: tell the person and offer to open Reconcile.
@@ -1182,7 +1221,7 @@ function render() {
       h += '<optgroup label="Trips">' + trips.map(function (t) {
         var d = new Date(t.started);
         return '<option value="trip:' + t.id + '"' + (state.histFilter === 'trip:' + t.id ? ' selected' : '') + '>Trip: ' + esc(t.name) +
-          (DATA.user.admin ? ' (' + esc(t.member) + ')' : '') + ' · ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + (t.status === 'Open' ? ' · on now' : '') + '</option>';
+          (DATA.user.admin ? ' (' + esc(t.member) + ')' : '') + ' · ' + tripDate(t) + (t.status === 'Open' ? ' · on now' : '') + '</option>';
       }).join('') + '</optgroup>';
     }
     h += '</select></div>';
@@ -1199,8 +1238,16 @@ function render() {
     var total = 0, missing = 0;
     rows.forEach(function (r) { if (r.amount === '' || r.amount == null) missing++; else total += Number(r.amount); });
     if (state.histFilter === 'range' && (state.histFrom || state.histTo)) h += '<div class="hint" style="margin:10px 0 0">' + esc(fmtYmd(state.histFrom) || 'Start') + ' – ' + esc(fmtYmd(state.histTo) || 'today') + '</div>';
-    h += '<div class="sum"><span>' + rows.length + ' receipt' + (rows.length === 1 ? '' : 's') +
+    var trp = state.histFilter.indexOf('trip:') === 0 ? (a.trips || []).filter(function (x) { return 'trip:' + x.id === state.histFilter; })[0] : null;
+    var part = trp && (trp.count !== rows.length || Math.abs(trp.total - total) > 0.005);   // only some of the trip's receipts are shown here
+    h += '<div class="sum"><span>' + (part ? 'Yours: ' : '') + rows.length + ' receipt' + (rows.length === 1 ? '' : 's') +
       (missing ? '<br><small style="color:#888">' + missing + ' without an amount</small>' : '') + '</span><b>' + money(total) + '</b></div>';
+    if (trp) {
+      if (part) {
+        h += '<div class="sum" style="background:#fff8e1"><span>Whole trip, everyone' + '<br><small style="color:#888">' + trp.count + ' receipts · started by ' + esc(trp.member) +
+          (trp.riders && trp.riders.length ? ', with ' + esc(trp.riders.join(', ')) : '') + '</small></span><b>' + money(trp.total) + '</b></div>';
+      }
+    }
     if (state.older && state.older.loading) h += '<div class="hint" style="margin:8px 0 0">Loading older receipts…</div>';
     else if (state.older && state.older.error) h += '<div class="hint" style="margin:8px 0 0;color:#c62828">' + esc(state.older.error) + '</div>';
     if (state.histLoading || !DATA.app) h += '<div class="center">Loading…</div>';
@@ -1297,6 +1344,8 @@ function render() {
     if ((b = document.getElementById('tripCancel'))) b.onclick = function () { state.tripForm = false; render(); };
     if ((b = document.getElementById('tripGo'))) b.onclick = startTrip;
     if ((b = document.getElementById('endTrip'))) b.onclick = endTrip;
+    if ((b = document.getElementById('leaveTrip'))) b.onclick = leaveTrip;
+    app.querySelectorAll('[data-join]').forEach(function (el) { el.onclick = function () { joinTrip(el.getAttribute('data-join')); }; });
     if ((b = document.getElementById('linkCancel'))) b.onclick = function () { state.linkCharge = null; render(); };
   } else if (state.view === 'charges') {
     var chs = chargeList();

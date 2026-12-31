@@ -625,6 +625,7 @@ function historyTitle() {
   else if (f === 'lastmonth') { var lm = new Date(now.getFullYear(), now.getMonth() - 1, 1); t = MONTHS[lm.getMonth()] + ' ' + lm.getFullYear(); }
   else if (f === 'year') t = String(now.getFullYear());
   else if (f === 'range') t = (fmtYmd(state.histFrom) || 'Start') + ' – ' + (fmtYmd(state.histTo) || 'today');
+  else if (f === 'laststmt') { var ls = lastStatement(); t = ls ? 'Statement ' + fmtDay(ls.from) + ' – ' + fmtDay(ls.to) + ', ' + new Date(ls.to).getFullYear() : 'Last statement'; }
   else if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; t = 'Trip: ' + (tr ? tr.name : ''); }
   else t = 'All';
   var who = state.histMember || (DATA.user.admin ? 'Everyone' : DATA.user.name);
@@ -650,6 +651,19 @@ function histRange() {
   var f = parseYmd(state.histFrom), t = parseYmd(state.histTo);
   return { from: f ? f.getTime() : 0, to: t ? t.getTime() + 86400000 : 0 };
 }
+// "Last statement": the newest statement upload (charges loaded within 30 minutes of each other),
+// for the person picked (admins) or for you. Its receipts are the ones matched to those charges.
+function lastStatement() {
+  var c = ((DATA.app && DATA.app.charges) || []).concat((state.older && state.older.charges) || []);
+  if (state.histMember) c = c.filter(function (x) { return ownedBy(x, state.histMember); });
+  var up = 0; c.forEach(function (x) { if (x.up > up) up = x.up; });
+  if (!up) return null;
+  var seen = {}, b = c.filter(function (x) { if (up - x.up >= 30 * 60000 || seen[x.id]) return false; seen[x.id] = 1; return true; });
+  var files = {}, from = Infinity, to = 0, matched = 0;
+  b.forEach(function (x) { if (x.fileId) { files[x.fileId] = 1; matched++; } if (x.date && x.date < from) from = x.date; if (x.date > to) to = x.date; });
+  return { up: up, count: b.length, matched: matched, files: files, from: from === Infinity ? 0 : from, to: to };
+}
+function fmtDay(t) { var d = new Date(t); return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
 function fmtYmd(s) { var d = parseYmd(s); return d ? MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : ''; }
 // The phone keeps the last 90 days (DATA.app.recentFrom on). Older dates are fetched when a filter reaches back.
 function wantedFrom() {
@@ -658,6 +672,7 @@ function wantedFrom() {
   if (f === 'lastmonth') return new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
   if (f === 'year') return new Date(now.getFullYear(), 0, 1).getTime();
   if (f === 'range') return histRange().from || 0;
+  if (f === 'laststmt') { var ls = lastStatement(); return ls && ls.from ? ls.from - 7 * 86400000 : 0; }
   if (f.indexOf('trip:') === 0) { var tr = ((DATA.app && DATA.app.trips) || []).filter(function (x) { return 'trip:' + x.id === f; })[0]; return tr ? Math.min(tr.first || tr.started, tr.started) - 86400000 : 0; }
   return 0;   // everything
 }
@@ -703,7 +718,7 @@ function filteredHistory() {
     h = h.concat(state.older.history.filter(function (r) { return !seen[r.fileId + '|' + r.t]; }));
   }
   var now = new Date(), y = now.getFullYear(), mo = now.getMonth();
-  var f = state.histFilter;
+  var f = state.histFilter, ls = f === 'laststmt' ? lastStatement() : null;
   return h.filter(function (r) {
     if (state.histMember && r.name !== state.histMember) return false;
     var d = new Date(r.t);
@@ -711,6 +726,7 @@ function filteredHistory() {
     if (f === 'lastmonth') { var ly = mo === 0 ? y - 1 : y, lm = mo === 0 ? 11 : mo - 1; return d.getFullYear() === ly && d.getMonth() === lm; }
     if (f === 'year') return d.getFullYear() === y;
     if (f === 'range') { var rg = histRange(); return (!rg.from || r.t >= rg.from) && (!rg.to || r.t < rg.to); }
+    if (f === 'laststmt') return !!(ls && r.fileId && ls.files[r.fileId]);
     if (f.indexOf('trip:') === 0) return r.tripId === f.slice(5);
     return true;
   });
@@ -1270,7 +1286,7 @@ function render() {
       h += '<select id="hMember"><option value="">Everyone</option>' + a.members.map(function (n) {
         return '<option value="' + esc(n) + '"' + (state.histMember === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
     }
-    var opts = [['month', 'This month'], ['lastmonth', 'Last month'], ['range', 'Pick dates (statement)'], ['year', 'This year'], ['all', 'Everything']];
+    var opts = [['month', 'This month'], ['lastmonth', 'Last month'], ['laststmt', 'Last statement uploaded'], ['range', 'Pick dates (statement)'], ['year', 'This year'], ['all', 'Everything']];
     h += '<select id="hFilter">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (state.histFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
     var trips = (a.trips || []).filter(function (t) { return !state.histMember || t.member === state.histMember; });
     if (trips.length) {
@@ -1297,6 +1313,12 @@ function render() {
     var total = 0, missing = 0;
     rows.forEach(function (r) { if (r.amount === '' || r.amount == null) missing++; else total += Number(r.amount); });
     if (state.histFilter === 'range' && (state.histFrom || state.histTo)) h += '<div class="hint" style="margin:10px 0 0">' + esc(fmtYmd(state.histFrom) || 'Start') + ' – ' + esc(fmtYmd(state.histTo) || 'today') + '</div>';
+    if (state.histFilter === 'laststmt') {
+      var lst = lastStatement();
+      h += '<div class="hint" style="margin:10px 0 0">' + (lst
+        ? 'Statement loaded ' + esc(fmtDay(lst.up)) + ' · charges ' + esc(fmtDay(lst.from)) + ' – ' + esc(fmtDay(lst.to)) + ' · ' + lst.matched + ' of ' + lst.count + ' charges have a receipt' + (lst.matched < lst.count ? ' (see Reconcile for the rest)' : '')
+        : 'No statement loaded yet' + (state.histMember ? ' for ' + esc(state.histMember) : '') + '.') + '</div>';
+    }
     var trp = state.histFilter.indexOf('trip:') === 0 ? (a.trips || []).filter(function (x) { return 'trip:' + x.id === state.histFilter; })[0] : null;
     var part = trp && (trp.count !== rows.length || Math.abs(trp.total - total) > 0.005);   // only some of the trip's receipts are shown here
     h += '<div class="sum"><span>' + (part ? 'Yours: ' : '') + rows.length + ' receipt' + (rows.length === 1 ? '' : 's') +

@@ -532,8 +532,9 @@ function sendAll() {
   if (!next) { state.sending = false; render(); return; }
   state.sending = true; next.status = 'sending'; next.error = ''; render();
   google.script.run
-    .withSuccessHandler(function () {
-      next.status = 'sent'; next.data = ''; next.orig = null; dbDel(next.clientId); state.sending = false; render();
+    .withSuccessHandler(function (res) {
+      if (res && res.fileId) next.fileId = res.fileId;
+      next.status = 'sent'; next.sentAt = Date.now(); next.data = ''; next.orig = null; dbDel(next.clientId); state.sending = false; render();
       setTimeout(sendAll, 200);
       if (!state.queue.some(function (i) { return i.submitted && i.status !== 'sent'; })) refreshData();
     })
@@ -545,6 +546,16 @@ function sendAll() {
     .uploadReceipt(DATA.token, { clientId: next.clientId, company: next.company, category: next.category,
       note: next.note, amount: cleanAmt(next.amount), tripId: next.tripId || '', chargeId: next.chargeId || '',
       fileName: next.name, mimeType: next.mimeType, data: next.data, store: next.store || '' });
+}
+
+// A sent receipt as it is now on the Receipts tab (so a vendor, amount or category changed there
+// shows here too). Found by its file; receipts sent before the app said which file, by company and amount.
+function sentReceipt(i) {
+  var h = ((DATA.app && DATA.app.history) || []).concat((state.older && state.older.history) || []);
+  if (i.fileId) return h.filter(function (x) { return x.fileId === i.fileId; })[0] || null;
+  var co = coName(i.company), amt = cleanAmt(i.amount), day = 86400000;
+  var c = h.filter(function (x) { return x.company === co && amt !== '' && Math.abs(Number(x.amount) - Number(amt)) < 0.005 && (!i.sentAt || Math.abs(x.t - i.sentAt) < day); });
+  return c.length === 1 ? c[0] : null;
 }
 
 function removeItem(id) {
@@ -1256,6 +1267,7 @@ function render() {
     if (state.queue.length) {
       h += '<div class="list">';
       state.queue.slice().reverse().forEach(function (i) {
+        if (i.status === 'sent') { var hs = sentReceipt(i); if (hs) { i.store = hs.store || i.store; if (hs.amount !== '' && hs.amount != null) i.amount = String(hs.amount); if (hs.category) i.category = hs.category; } }
         var label = { waiting: 'Waiting to send', sending: 'Sending…', sent: 'Sent ✓', error: 'Not sent yet' }[i.status];
         var editable = i.status === 'waiting' || i.status === 'error';
         var amtHtml = editable
